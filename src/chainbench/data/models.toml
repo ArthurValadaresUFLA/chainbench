@@ -1,0 +1,170 @@
+# params_m e dimensões são aproximados (a partir das arquiteturas publicadas).
+# gmacs_per_audio_s do VITS é uma estimativa grosseira.
+
+[whisper-tiny-en]
+repo_id = "openai/whisper-tiny.en"
+task = "stt"
+family = "whisper"
+params_m = 37.8
+encoder_params_m = 8.2
+encoder_layers = 4
+layers = 4
+hidden = 384
+vocab = 51864
+
+[whisper-small-en]
+repo_id = "openai/whisper-small.en"
+task = "stt"
+family = "whisper"
+params_m = 241.7
+encoder_params_m = 87.0
+encoder_layers = 12
+layers = 12
+hidden = 768
+vocab = 51864
+
+[distil-small-en]
+repo_id = "distil-whisper/distil-small.en"
+task = "stt"
+family = "whisper"
+params_m = 166.0
+encoder_params_m = 87.0
+encoder_layers = 12
+layers = 4
+hidden = 768
+vocab = 51864
+distilled = true
+
+[whisper-base-en]
+repo_id = "openai/whisper-base.en"
+task = "stt"
+family = "whisper"
+params_m = 72.6
+encoder_params_m = 19.8
+encoder_layers = 6
+layers = 6
+hidden = 512
+vocab = 51864
+
+[whisper-tiny]
+repo_id = "openai/whisper-tiny"
+task = "stt"
+family = "whisper"
+params_m = 37.8
+encoder_params_m = 8.2
+encoder_layers = 4
+layers = 4
+hidden = 384
+vocab = 51865
+multilingual = true
+
+[whisper-base]
+repo_id = "openai/whisper-base"
+task = "stt"
+family = "whisper"
+params_m = 72.6
+encoder_params_m = 19.8
+encoder_layers = 6
+layers = 6
+hidden = 512
+vocab = 51865
+multilingual = true
+
+[whisper-small]
+repo_id = "openai/whisper-small"
+task = "stt"
+family = "whisper"
+params_m = 241.7
+encoder_params_m = 87.0
+encoder_layers = 12
+layers = 12
+hidden = 768
+vocab = 51865
+multilingual = true
+
+[nli-distilroberta]
+repo_id = "cross-encoder/nli-distilroberta-base"
+task = "nlu"
+family = "nli"
+params_m = 82.1
+layers = 6
+hidden = 768
+vocab = 50265
+distilled = true
+
+[nli-roberta]
+repo_id = "cross-encoder/nli-roberta-base"
+task = "nlu"
+family = "nli"
+params_m = 124.6
+layers = 12
+hidden = 768
+vocab = 50265
+
+[nli-minilm-multi]
+repo_id = "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli"
+task = "nlu"
+family = "nli"
+params_m = 107.0
+layers = 6
+hidden = 384
+vocab = 250002
+distilled = true
+multilingual = true
+
+[smollm2-135m]
+repo_id = "HuggingFaceTB/SmolLM2-135M-Instruct"
+task = "nlu"
+family = "decoder_lm"
+params_m = 134.5
+layers = 30
+hidden = 576
+vocab = 49152
+
+[smollm2-360m]
+repo_id = "HuggingFaceTB/SmolLM2-360M-Instruct"
+task = "nlu"
+family = "decoder_lm"
+params_m = 361.8
+layers = 32
+hidden = 960
+vocab = 49152
+
+[qwen-0_5b]
+repo_id = "Qwen/Qwen2.5-0.5B-Instruct"
+task = "nlu"
+family = "decoder_lm"
+params_m = 494.0
+layers = 24
+hidden = 896
+vocab = 151936
+multilingual = true
+
+[qwen-1_5b]
+repo_id = "Qwen/Qwen2.5-1.5B-Instruct"
+task = "nlu"
+family = "decoder_lm"
+params_m = 1544.0
+layers = 28
+hidden = 1536
+vocab = 151936
+multilingual = true
+
+[mms-tts-eng]
+repo_id = "facebook/mms-tts-eng"
+task = "tts"
+family = "vits"
+params_m = 36.3
+layers = 6
+hidden = 192
+gmacs_per_audio_s = 15.0
+
+[mms-tts-por]
+repo_id = "facebook/mms-tts-por"
+task = "tts"
+family = "vits"
+params_m = 36.3
+layers = 6
+hidden = 192
+multilingual = true
+gmacs_per_audio_s = 15.0

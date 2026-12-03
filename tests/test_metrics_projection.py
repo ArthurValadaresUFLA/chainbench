@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from chainbench import metrics
+from chainbench.domain import Sample, Scenario, StageRecord, StageResult, Task, Workload
+from chainbench.errors import ChainbenchError
+from chainbench.projection import load_devices, project
+from chainbench.report import recommend
+from chainbench.runner import build_records
+
+
+@pytest.mark.parametrize(
+    ("reference", "hypothesis", "expected"),
+    [("Turn it on.", "turn it on", 0), ("a b c d", "a x c", 0.5), ("", "", 0), ("", "a", 1)],
+)
+def test_word_error_rate(reference: str, hypothesis: str, expected: float) -> None:
+    assert metrics.word_error_rate(reference, hypothesis) == expected
+
+
+def test_percentile_interpolates() -> None:
+    assert metrics.percentile([4, 1, 3, 2], 0.5) == 2.5
+
+
+def test_quality_comes_from_backend_output(scenario: Scenario) -> None:
+    sample = Sample("1", "stop now", "stop")
+    results = [
+        StageResult(Task.STT, Workload(1, output_tokens=2), text="stop how"),
+        StageResult(Task.NLU, Workload(input_tokens=10), intent="chat"),
+        StageResult(Task.TTS, Workload(1), text="ok"),
+    ]
+    stt, nlu, _ = build_records(scenario, scenario.pipelines[0], sample, 0, results)
+    assert stt.wer == 0.5
+    assert nlu.intent_ok is False
+
+
+def test_summary_without_measurements(records: list[StageRecord]) -> None:
+    summaries = metrics.summarize(records)
+    assert len(summaries) == 3
+    assert summaries[0].interactions == 6
+    assert summaries[0].wall_s_median is None
+    assert summaries[0].intent_accuracy is None
+
+
+def test_summary_with_measurements(measured: list[StageRecord]) -> None:
+    summary = metrics.summarize(measured)[0]
+    assert summary.wall_s_median == pytest.approx(0.3)
+    assert summary.cpu_s_median == pytest.approx(0.6)
+    assert summary.peak_rss_mb == 100
+    assert summary.intent_accuracy == 1
+
+
+def test_projection_and_recommendation(
+    records: list[StageRecord], measured: list[StageRecord]
+) -> None:
+    devices = load_devices()
+    projections = project(records, devices, 2.0)
+    assert len(projections) == len(devices) * 3
+    by_key = {(p.device, p.pipeline): p for p in projections}
+    slow, fast = (
+        by_key["nano-4gb", "chain-distilled"],
+        by_key["agx-orin-64gb", "chain-distilled"],
+    )
+    assert slow.median_s > fast.median_s
+    agx = devices[-1]
+    summaries = metrics.summarize(records)
+    assert "qualidade não medida" in recommend(agx, summaries, projections)
+    scored = [
+        replace(s, intent_accuracy=1.0 if s.pipeline == "large-stream-14" else 0.5)
+        for s in metrics.summarize(measured)
+    ]
+    assert "large-stream-14" in recommend(agx, scored, projections)
+
+
+def test_nothing_viable(records: list[StageRecord]) -> None:
+    devices = load_devices()
+    projections = project(records, devices, 1e-9)
+    assert recommend(devices[0], metrics.summarize(records), projections).startswith("nenhum")
+
+
+def test_invalid_device_profile(tmp_path: Path) -> None:
+    path = tmp_path / "d.toml"
+    path.write_text('[x]\nname = "x"\n')
+    with pytest.raises(ChainbenchError):
+        load_devices(path)

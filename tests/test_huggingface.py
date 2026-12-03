@@ -1,0 +1,118 @@
+"""Fluxo do backend real com dublês: não valida a integração com as bibliotecas."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from chainbench.backends import BackendConfig
+from chainbench.backends.huggingface import HuggingFaceBackend
+from chainbench.catalog import load_scenario
+from chainbench.domain import PipelineSpec, Policy, Scenario, Task
+from chainbench.errors import ChainbenchError
+from chainbench.progress import NullProgress
+from chainbench.runner import run_pipeline
+from tests import fakes
+
+
+@pytest.fixture
+def models_dir(tmp_path: Path) -> Path:
+    for key in load_scenario("en").models:
+        (tmp_path / key).mkdir()
+        (tmp_path / key / ".complete").touch()
+    return tmp_path
+
+
+def install(monkeypatch: pytest.MonkeyPatch, cuda: bool = False) -> None:
+    table = fakes.modules(cuda)
+    for module in ("huggingface",):
+        name = f"chainbench.backends.{module}.import_optional"
+        monkeypatch.setattr(name, table.__getitem__)
+    fakes.Model.loads.clear()
+
+
+def pipeline(scenario: Scenario, name: str) -> PipelineSpec:
+    return next(p for p in load_scenario("en").pipelines if p.name == name)
+
+
+@pytest.mark.parametrize("cuda", [False, True])
+@pytest.mark.parametrize(
+    "name", ["chain-distilled", "chain-llm-135m", "chain-llm-135m-seq", "large-stream-14"]
+)
+def test_every_policy_runs(
+    scenario: Scenario,
+    models_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    cuda: bool,
+) -> None:
+    install(monkeypatch, cuda)
+    config = BackendConfig("hf", models_dir)
+    records = run_pipeline(config, scenario, pipeline(scenario, name), NullProgress())
+    assert len(records) == 3 * 3 * 2
+    nlu = [r for r in records if r.task is Task.NLU]
+    assert nlu[0].output == scenario.intents[1].name
+    # A contagem de FLOPs sobrevive ao aquecimento.
+    assert records[0].measurement is not None
+    assert records[0].measurement.gflops == 2
+    assert records[3].measurement is not None and records[3].measurement.gflops is None
+    assert (records[0].measurement.gpu_peak_mb is not None) is cuda
+
+
+def test_streaming_device_map(
+    scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install(monkeypatch)
+    backend = HuggingFaceBackend(models_dir, count_flops=False)
+    backend.prepare(pipeline(scenario, "large-stream-14"), scenario)
+    options: dict[str, Any] = next(
+        o for kind, o in fakes.Model.loads if kind == "AutoModelForCausalLM"
+    )
+    layers = [v for k, v in options["device_map"].items() if k.startswith("model.layers.")]
+    assert layers.count("cpu") == 14 and layers.count("disk") == 14
+    backend.close()
+
+
+def test_audio_cache_and_user_audio(
+    scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install(monkeypatch)
+    spec = pipeline(scenario, "chain-llm-135m-seq")
+    HuggingFaceBackend(models_dir).prepare(spec, scenario)
+    assert any(kind == "VitsModel" for kind, _ in fakes.Model.loads)
+    fakes.Model.loads.clear()
+    HuggingFaceBackend(models_dir).prepare(spec, scenario)
+    assert not fakes.Model.loads  # cache reaproveitado; política sequencial adia a carga
+    wav = next(models_dir.glob("audio/*/*.wav"))
+    own = replace(scenario, samples=(replace(scenario.samples[0], audio_path=str(wav)),))
+    HuggingFaceBackend(models_dir).prepare(spec, own)
+
+
+def test_errors(scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    install(monkeypatch)
+    backend = HuggingFaceBackend(models_dir, "cpu")
+    backend.close()
+    with pytest.raises(ChainbenchError, match="prepare"):
+        backend.run_sample(scenario.samples[0])
+    bad = PipelineSpec("p", "whisper-base-en", "nli-roberta", "mms-tts-eng", Policy.LAYER_STREAMING)
+    with pytest.raises(ChainbenchError, match="decoder"):
+        backend.prepare(bad, scenario)
+    monkeypatch.setattr(fakes.Model, "labels", {"x": 0})
+    backend.prepare(pipeline(scenario, "chain-distilled"), scenario)
+    with pytest.raises(ChainbenchError, match="entailment"):
+        backend.run_sample(scenario.samples[0])
+    backend.prepare(pipeline(scenario, "chain-llm-135m"), scenario)
+    backend._scenario = replace(scenario, intents=scenario.intents * 2)
+    with pytest.raises(ChainbenchError, match="9 intenções"):
+        backend.run_sample(scenario.samples[0])
+
+
+def test_multilingual_whisper(models_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    install(monkeypatch)
+    scenario = load_scenario("pt")
+    backend = HuggingFaceBackend(models_dir)
+    backend.prepare(scenario.pipelines[0], replace(scenario, samples=scenario.samples[:1]))
+    assert backend.run_sample(scenario.samples[0])[0].text == "stop now"

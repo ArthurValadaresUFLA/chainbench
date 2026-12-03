@@ -1,0 +1,112 @@
+name = "assistive-pt"
+language = "pt"
+dtype = "fp16"
+repetitions = 3
+seed = 42
+latency_budget_s = 2.0
+reference_tts = "mms-tts-por"
+reference_device = "orin-nano-8gb"
+dataset = "dataset_pt.csv"
+
+[[intents]]
+name = "call_help"
+description = "chamar um cuidador ou pedir socorro"
+response = "Estou chamando o seu cuidador agora."
+
+[[intents]]
+name = "fetch_object"
+description = "que o robô traga um objeto"
+response = "Claro, vou trazer para você."
+
+[[intents]]
+name = "medication"
+description = "informação ou lembrete sobre remédios"
+response = "Vou conferir o horário dos seus remédios."
+
+[[intents]]
+name = "move_to"
+description = "que o robô vá a algum lugar"
+response = "Certo, estou indo."
+
+[[intents]]
+name = "lights"
+description = "acender ou apagar as luzes"
+response = "Estou ajustando as luzes."
+
+[[intents]]
+name = "time"
+description = "saber as horas ou a data"
+response = "Vou informar as horas."
+
+[[intents]]
+name = "stop"
+description = "que o robô pare imediatamente"
+response = "Parando agora."
+
+[[intents]]
+name = "chat"
+description = "conversar"
+response = "Fico feliz em conversar com você."
+
+[[pipelines]]
+name = "chain-tiny-nli"
+stt = "whisper-tiny"
+nlu = "nli-minilm-multi"
+tts = "mms-tts-por"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-small-nli"
+stt = "whisper-small"
+nlu = "nli-minilm-multi"
+tts = "mms-tts-por"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-llm-500m"
+stt = "whisper-base"
+nlu = "qwen-0_5b"
+tts = "mms-tts-por"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-llm-500m-seq"
+stt = "whisper-base"
+nlu = "qwen-0_5b"
+tts = "mms-tts-por"
+policy = "sequential"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "large-resident"
+stt = "whisper-base"
+nlu = "qwen-1_5b"
+tts = "mms-tts-por"
+policy = "resident"
+resident_layers = 0
+group = "large"
+
+[[pipelines]]
+name = "large-stream-0"
+stt = "whisper-base"
+nlu = "qwen-1_5b"
+tts = "mms-tts-por"
+policy = "layer_streaming"
+resident_layers = 0
+group = "large"
+
+[[pipelines]]
+name = "large-stream-14"
+stt = "whisper-base"
+nlu = "qwen-1_5b"
+tts = "mms-tts-por"
+policy = "layer_streaming"
+resident_layers = 14
+group = "large"

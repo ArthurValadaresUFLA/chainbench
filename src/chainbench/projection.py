@@ -1,0 +1,85 @@
+"""Projeção "roofline" das métricas sobre perfis de dispositivos Jetson."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from chainbench.catalog import DATA_DIR, read_toml
+from chainbench.domain import StageRecord
+from chainbench.errors import ChainbenchError
+
+
+@dataclass(frozen=True)
+class Device:
+    """Capacidades de pico de um dispositivo e fatores de aproveitamento."""
+
+    key: str
+    name: str
+    memory_gb: float
+    usable_memory_gb: float
+    tflops_fp16: float
+    bandwidth_gbs: float
+    disk_gbs: float
+    compute_efficiency: float
+    bandwidth_efficiency: float
+    verified: bool
+
+    def stage_seconds(self, record: StageRecord) -> float:
+        """Tempo mínimo: o maior entre computar e mover dados, mais o disco."""
+        compute = record.gflops / (self.tflops_fp16 * 1000 * self.compute_efficiency)
+        memory = record.mem_traffic_gb / (self.bandwidth_gbs * self.bandwidth_efficiency)
+        return max(compute, memory) + record.disk_gb / self.disk_gbs
+
+
+@dataclass(frozen=True)
+class Projection:
+    """Resultado projetado de um pipeline em um dispositivo."""
+
+    device: str
+    pipeline: str
+    latencies_s: tuple[float, ...]
+    median_s: float
+    peak_mem_gb: float
+    fits: bool
+    meets_budget: bool
+
+
+def load_devices(path: Path = DATA_DIR / "devices.toml") -> list[Device]:
+    """Lê os perfis de dispositivo."""
+    try:
+        return [Device(key=key, **raw) for key, raw in read_toml(path).items()]
+    except TypeError as error:
+        raise ChainbenchError(f"perfil de dispositivo inválido: {error}") from error
+
+
+def project(
+    records: Sequence[StageRecord], devices: Sequence[Device], budget_s: float
+) -> list[Projection]:
+    """Projeta cada pipeline em cada dispositivo."""
+    projections = []
+    pipelines = list(dict.fromkeys(r.pipeline for r in records))
+    for device in devices:
+        for pipeline in pipelines:
+            chosen = [r for r in records if r.pipeline == pipeline]
+            totals: dict[tuple[str, int], float] = {}
+            for record in chosen:
+                key = (record.sample_id, record.repetition)
+                totals[key] = totals.get(key, 0.0) + device.stage_seconds(record)
+            latencies = tuple(totals.values())
+            ordered = sorted(latencies)
+            median = (ordered[(len(ordered) - 1) // 2] + ordered[len(ordered) // 2]) / 2
+            peak = max(r.peak_mem_gb for r in chosen)
+            projections.append(
+                Projection(
+                    device=device.key,
+                    pipeline=pipeline,
+                    latencies_s=latencies,
+                    median_s=median,
+                    peak_mem_gb=peak,
+                    fits=peak <= device.usable_memory_gb,
+                    meets_budget=median <= budget_s,
+                )
+            )
+    return projections

@@ -1,0 +1,105 @@
+# chainbench
+
+Compara, para um robô assistivo em NVIDIA Jetson, duas formas de montar
+**STT → interpretação → TTS**:
+
+- **chain**: encadeamento de modelos pequenos (destilados ou não, vários tamanhos);
+- **large**: um LLM maior para interpretação, residente ou com **carregamento dinâmico por
+  camadas** (STT e TTS continuam pequenos).
+
+## Instalação
+
+```bash
+uv sync                 # núcleo + ferramentas de desenvolvimento
+uv sync --extra hf      # + torch, transformers, accelerate, huggingface_hub
+uv run pre-commit install
+```
+
+Na Jetson, o `torch` com CUDA precisa ser o pacote da NVIDIA para a sua versão do
+JetPack; o do PyPI pode vir sem suporte à GPU. Requer Python 3.10+ (JetPack 6). A Jetson
+Nano original não roda este código na própria placa, mas pode ser avaliada por projeção.
+
+## Uso
+
+```bash
+uv run chainbench run                          # analítico: sem baixar nada
+uv run chainbench run -b hf                    # baixa os modelos e mede de verdade
+uv run chainbench run -b hf -s pt              # cenário em português
+uv run chainbench run -b hf -p chain-distilled -p large-stream-0 -r 5
+uv run chainbench download -s en
+uv run chainbench list
+uv run chainbench sysinfo
+```
+
+Código de saída: `0` sucesso, `1` erro, `2` algum pipeline falhou (os demais são
+relatados). Com `-b hf`, cada pipeline roda em um processo próprio.
+
+## Saídas (`results/`)
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `report.md` | dispositivo, métricas, recomendação por Jetson, gráficos |
+| `dataset.csv`, `models.csv` | dados de entrada usados |
+| `results.csv` | uma linha por etapa/amostra/repetição |
+| `interactions.csv`, `summary.csv` | agregados |
+| `projections.csv` | latência projetada e se cabe em cada placa |
+| `context.json` | cenário, pipelines, perfis e hospedeiro |
+| `charts/*.svg` | boxplots, barras empilhadas, mapa de calor, dispersão |
+
+## Métricas
+
+| Métrica | Origem | Depende do hardware? |
+| --- | --- | --- |
+| GFLOPs | analítica (conferida por `FlopCounterMode` no modo `hf`) | não |
+| Tráfego de memória (GB) e banda necessária | analítica | não |
+| Pico de memória | analítica, por política de carga | não |
+| Disco por interação e banda necessária | analítica, sem cache de páginas | não |
+| Tempo, CPU, RSS, memória de GPU, leitura de disco | medidos (`hf`) | sim |
+| WER e acerto de intenção | medidos (`hf`) | não* |
+| Latência por Jetson | projeção roofline | por perfil |
+
+\* podem variar levemente com o tipo numérico (fp16/fp32).
+
+## Personalização
+
+- **Cenários**: copie `src/chainbench/data/scenario_en.toml` (com o CSV) e passe o
+  caminho em `-s`. O CSV aceita `audio_path` (WAV mono, 16 bits, 16 kHz) para usar
+  gravações reais.
+- **Modelos**: `data/models.toml`. Os números de parâmetros são aproximados.
+- **Placas**: `data/devices.toml` ou `--devices-file`. A Orin NX está marcada como não
+  conferida; memória utilizável, disco e eficiências são suposições.
+
+## Arquitetura
+
+| Padrão | Onde |
+| --- | --- |
+| Strategy | `costs.CostModel`, `policies.LoadingPolicy`, `backends.base.Backend` |
+| Factory | `BackendConfig.create`, `policy_for`, `runtimes.RUNTIMES` |
+| Adapter | `backends/runtimes.py` |
+| Template Method | `plots.Chart`, `plots.BoxChart` |
+| Observer | `progress.ProgressObserver` |
+| Facade | `runner.BenchmarkRunner` |
+| Repository | `catalog.py` |
+
+## Qualidade
+
+```bash
+uv run pytest --cov --cov-report=term-missing   # exige 95%
+uv run mypy
+uv run ruff check . && uv run ruff format --check .
+```
+
+Os testes do backend `hf` usam dublês de torch/transformers: verificam o fluxo, **não** a
+integração real. Antes de decidir, rode `-b hf` na placa.
+
+Depois do primeiro `uv sync`, versione o `uv.lock` (o gancho `uv-lock` o verifica) e
+atualize os ganchos com `uv run pre-commit autoupdate`.
+
+## Limitações
+
+- O dataset embutido é pequeno (24 comandos): diferenças de poucos pontos de acerto não
+  são significativas.
+- Sem `audio_path`, o áudio é sintetizado pelo TTS de referência.
+- Não há par destilado/original para TTS; o cenário em português não tem STT destilado.
+- Licenças variam por modelo (os MMS-TTS são CC-BY-NC, uso não comercial); confira antes
+  de usar em produto.

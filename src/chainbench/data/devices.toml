@@ -1,0 +1,58 @@
+# FP16 TFLOPS e banda: valores de pico. "verified = false" indica números que não
+# puderam ser conferidos em fonte durante a criação do projeto.
+# usable_memory_gb, disk_gbs e as eficiências são suposições: ajuste à sua placa.
+
+[nano-4gb]
+name = "Jetson Nano 4GB (original)"
+memory_gb = 4.0
+usable_memory_gb = 3.0
+tflops_fp16 = 0.472
+bandwidth_gbs = 25.6
+disk_gbs = 0.09
+compute_efficiency = 0.5
+bandwidth_efficiency = 0.7
+verified = true
+
+[orin-nano-4gb]
+name = "Jetson Orin Nano 4GB (Super)"
+memory_gb = 4.0
+usable_memory_gb = 3.0
+tflops_fp16 = 2.08
+bandwidth_gbs = 51.0
+disk_gbs = 2.0
+compute_efficiency = 0.5
+bandwidth_efficiency = 0.7
+verified = true
+
+[orin-nano-8gb]
+name = "Jetson Orin Nano 8GB (Super)"
+memory_gb = 8.0
+usable_memory_gb = 6.5
+tflops_fp16 = 4.16
+bandwidth_gbs = 102.0
+disk_gbs = 2.0
+compute_efficiency = 0.5
+bandwidth_efficiency = 0.7
+verified = true
+
+[orin-nx-16gb]
+name = "Jetson Orin NX 16GB"
+memory_gb = 16.0
+usable_memory_gb = 14.0
+tflops_fp16 = 6.0
+bandwidth_gbs = 102.4
+disk_gbs = 2.0
+compute_efficiency = 0.5
+bandwidth_efficiency = 0.7
+verified = false
+
+[agx-orin-64gb]
+name = "Jetson AGX Orin 64GB"
+memory_gb = 64.0
+usable_memory_gb = 60.0
+tflops_fp16 = 43.0
+bandwidth_gbs = 204.8
+disk_gbs = 2.0
+compute_efficiency = 0.5
+bandwidth_efficiency = 0.7
+verified = true

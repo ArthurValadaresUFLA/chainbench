@@ -1,0 +1,139 @@
+name = "assistive-en"
+language = "en"
+dtype = "fp16"
+repetitions = 3
+seed = 42
+latency_budget_s = 2.0
+reference_tts = "mms-tts-eng"
+reference_device = "orin-nano-8gb"
+dataset = "dataset_en.csv"
+
+[[intents]]
+name = "call_help"
+description = "to call a caregiver or ask for emergency help"
+response = "I am calling your caregiver now."
+
+[[intents]]
+name = "fetch_object"
+description = "the robot to bring or fetch an object"
+response = "Sure, I will bring it to you."
+
+[[intents]]
+name = "medication"
+description = "information or a reminder about medicine"
+response = "Let me check your medication schedule."
+
+[[intents]]
+name = "move_to"
+description = "the robot to move to a place"
+response = "Okay, I am going there."
+
+[[intents]]
+name = "lights"
+description = "to turn lights on or off"
+response = "I am adjusting the lights."
+
+[[intents]]
+name = "time"
+description = "to know the current time or date"
+response = "Let me tell you the time."
+
+[[intents]]
+name = "stop"
+description = "the robot to stop immediately"
+response = "Stopping now."
+
+[[intents]]
+name = "chat"
+description = "to have a casual conversation"
+response = "I am happy to talk with you."
+
+[[pipelines]]
+name = "chain-tiny-nli"
+stt = "whisper-tiny-en"
+nlu = "nli-distilroberta"
+tts = "mms-tts-eng"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-distilled"
+stt = "distil-small-en"
+nlu = "nli-distilroberta"
+tts = "mms-tts-eng"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-original"
+stt = "whisper-small-en"
+nlu = "nli-roberta"
+tts = "mms-tts-eng"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-llm-135m"
+stt = "whisper-base-en"
+nlu = "smollm2-135m"
+tts = "mms-tts-eng"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-llm-360m"
+stt = "whisper-base-en"
+nlu = "smollm2-360m"
+tts = "mms-tts-eng"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-llm-500m"
+stt = "whisper-base-en"
+nlu = "qwen-0_5b"
+tts = "mms-tts-eng"
+policy = "resident"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "chain-llm-135m-seq"
+stt = "whisper-base-en"
+nlu = "smollm2-135m"
+tts = "mms-tts-eng"
+policy = "sequential"
+resident_layers = 0
+group = "chain"
+
+[[pipelines]]
+name = "large-resident"
+stt = "whisper-base-en"
+nlu = "qwen-1_5b"
+tts = "mms-tts-eng"
+policy = "resident"
+resident_layers = 0
+group = "large"
+
+[[pipelines]]
+name = "large-stream-0"
+stt = "whisper-base-en"
+nlu = "qwen-1_5b"
+tts = "mms-tts-eng"
+policy = "layer_streaming"
+resident_layers = 0
+group = "large"
+
+[[pipelines]]
+name = "large-stream-14"
+stt = "whisper-base-en"
+nlu = "qwen-1_5b"
+tts = "mms-tts-eng"
+policy = "layer_streaming"
+resident_layers = 14
+group = "large"
