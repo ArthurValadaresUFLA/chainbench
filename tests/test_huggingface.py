@@ -26,8 +26,8 @@ def models_dir(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def install(monkeypatch: pytest.MonkeyPatch, cuda: bool = False) -> None:
-    table = fakes.modules(cuda)
+def install(monkeypatch: pytest.MonkeyPatch, cuda: bool = False, **options: Any) -> None:
+    table = fakes.modules(cuda, **options)
     for module in ("huggingface",):
         name = f"chainbench.backends.{module}.import_optional"
         monkeypatch.setattr(name, table.__getitem__)
@@ -60,6 +60,38 @@ def test_every_policy_runs(
     assert records[0].measurement.gflops == 2
     assert records[3].measurement is not None and records[3].measurement.gflops is None
     assert (records[0].measurement.gpu_peak_mb is not None) is cuda
+
+
+def test_unsupported_gpu_falls_back_to_cpu(
+    scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install(monkeypatch, cuda=True, capability=(6, 1))
+    backend = HuggingFaceBackend(models_dir, count_flops=False)
+    with pytest.warns(RuntimeWarning, match="sm_61"):
+        backend.prepare(pipeline(scenario, "chain-llm-135m-seq"), scenario)
+    assert backend.context.device == "cpu"
+    vits = next(o for kind, o in fakes.Model.loads if kind == "VitsModel")
+    assert vits["torch_dtype"] == "fp32"
+    backend.close()
+
+
+def test_supported_gpu_uses_cuda(
+    scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install(monkeypatch, cuda=True, capability=(7, 5))
+    backend = HuggingFaceBackend(models_dir, count_flops=False)
+    backend.prepare(pipeline(scenario, "chain-llm-135m-seq"), scenario)
+    assert backend.context.device == "cuda"
+    backend.close()
+
+
+def test_explicit_cuda_without_kernels_fails_clearly(
+    scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install(monkeypatch, cuda=True, capability=(6, 1))
+    backend = HuggingFaceBackend(models_dir, "cuda")
+    with pytest.raises(ChainbenchError, match="--device cpu"):
+        backend.prepare(pipeline(scenario, "chain-llm-135m-seq"), scenario)
 
 
 def test_streaming_device_map(

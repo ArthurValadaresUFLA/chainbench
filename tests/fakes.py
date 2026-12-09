@@ -88,7 +88,11 @@ def _auto(kind: str) -> Any:
     return SimpleNamespace(from_pretrained=from_pretrained)
 
 
-def modules(cuda: bool = False) -> dict[str, Any]:
+def modules(
+    cuda: bool = False,
+    capability: tuple[int, int] = (8, 6),
+    archs: tuple[str, ...] = ("sm_75", "sm_80", "sm_86", "sm_90"),
+) -> dict[str, Any]:
     processor = SimpleNamespace(from_pretrained=lambda path: Processor())
     transformers = SimpleNamespace(
         AutoTokenizer=processor,
@@ -111,6 +115,8 @@ def modules(cuda: bool = False) -> dict[str, Any]:
         tensor=lambda data, device=None: np.array(data),
         cuda=SimpleNamespace(
             is_available=lambda: cuda,
+            get_device_capability=lambda: capability,
+            get_arch_list=lambda: list(archs),
             reset_peak_memory_stats=lambda: None,
             synchronize=lambda: None,
             max_memory_allocated=lambda: 1_000_000,
