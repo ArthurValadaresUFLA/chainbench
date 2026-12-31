@@ -1,0 +1,65 @@
+name: Relatar bug
+description: Informe um erro, regressão ou comportamento inesperado.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar! Não inclua segredos, tokens ou dados sensíveis.
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição do erro
+      description: O que aconteceu? Inclua a mensagem de erro ou traceback, se houver.
+      placeholder: Ao executar ..., recebo ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      description: Liste os comandos ou passos mínimos para reproduzir o problema.
+      placeholder: |
+        1. Execute `uv run chainbench ...`
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+      description: O que deveria acontecer?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportamento atual
+      description: O que aconteceu de fato?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Ambiente
+      description: Sistema operacional, versão do Python e do chainbench, backend e hardware/GPU quando relevante.
+      placeholder: "Ubuntu 24.04 · Python 3.10 · chainbench 0.1.0 · backend analytic"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou evidências
+      description: Saída relevante, removendo dados sensíveis.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: possible-fix
+    attributes:
+      label: Possível causa ou solução (opcional)
+      description: Se já tiver investigado algo, compartilhe aqui.
+    validations:
+      required: false
