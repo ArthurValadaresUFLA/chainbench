@@ -91,10 +91,24 @@ regra de PR sempre verde.
 
 ## Projeto (Kanban)
 
-O board fica em GitHub Projects → “chainbench — Execução”. Toda nova issue
-deve ser adicionada ao projeto (automaticamente quando o workflow nativo
-estiver habilitado, ou via `gh project item-add`). Mantenha o status do card
-atualizado no início da branch, abertura do PR, bloqueios e conclusão.
+O board fica em GitHub Projects → “chainbench — Execução”, com a visão
+**Kanban** agrupada pelo campo **Status** nas colunas `Backlog`, `Ready`,
+`Em andamento`, `Em review`, `Bloqueado` e `Concluído`. Toda nova issue deve
+ser adicionada ao projeto; para adição automática, habilite uma única vez em
+**Settings → Workflows → Auto-add to project** (os demais workflows nativos,
+como fechamento de issue → `Concluído` e PR mergeado → `Concluído`, já vêm
+ativos). Também é possível adicionar/mover manualmente:
+
+```bash
+mise exec -- gh project item-add 3 --owner <owner> --url <issue-url>
+mise exec -- gh project item-edit 3 --owner <owner> --url <issue-url> \
+  --field Status --value "Em andamento"
+```
+
+Mantenha o status do card atualizado no início da branch (`Em andamento`),
+abertura do PR (`Em review`), bloqueios (`Bloqueado`) e conclusão (`Concluído`).
+O script `scripts/setup-project.sh` é idempotente e garante colunas, visão
+Kanban e sincronização das issues abertas.
 
 ## Decisões registradas
 
