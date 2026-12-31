@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.2](https://github.com/ArthurValadaresUFLA/chainbench/compare/chainbench-v0.1.1...chainbench-v0.1.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **governance:** permitir branches docs/* em PRs para develop ([170ee2f](https://github.com/ArthurValadaresUFLA/chainbench/commit/170ee2f7eeac3fc4694628ef2eaf790903be774a))
+* **governance:** permitir branches docs/* em PRs para develop ([34123fa](https://github.com/ArthurValadaresUFLA/chainbench/commit/34123fae7239d5ca7e790852ae03099a8f68cc0d))
+
+
+### Documentation
+
+* **ci:** esclarecer token do Release Please ([26ede11](https://github.com/ArthurValadaresUFLA/chainbench/commit/26ede111a4502f7ca5da3d8b73075e3b7e02eae3))
+
 ## [0.1.1](https://github.com/ArthurValadaresUFLA/chainbench/compare/chainbench-v0.1.0...chainbench-v0.1.1) (2026-12-31)
 
 
