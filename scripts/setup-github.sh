@@ -30,6 +30,14 @@ gh api --method PATCH "repos/$REPO" \
   -F delete_branch_on_merge=true \
   -F allow_auto_merge=true >/dev/null
 
+echo "Permitindo que workflows criem/atualizem pull requests..."
+gh api --method PUT "repos/$REPO/actions/permissions/workflow" --input - >/dev/null <<'JSON'
+{
+  "default_workflow_permissions": "read",
+  "can_approve_pull_request_reviews": true
+}
+JSON
+
 protect_branch() {
   local branch="$1"
   echo "Aplicando proteção em $branch..."
