@@ -1,0 +1,45 @@
+name: Sugerir funcionalidade
+description: Proponha uma nova funcionalidade ou melhoria de comportamento.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema ou necessidade
+      description: Qual limitação ou dor motiva esta proposta?
+      placeholder: Atualmente não é possível ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta
+      description: Descreva o comportamento desejado e, se possível, exemplos de uso.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Outras abordagens ou contornos avaliados.
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Como saberemos que a funcionalidade está concluída?
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto adicional
+      description: Referências, dados, capturas de tela ou impactos conhecidos.
+    validations:
+      required: false

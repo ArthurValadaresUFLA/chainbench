@@ -1,0 +1,37 @@
+name: Tarefa ou dívida técnica
+description: Registre uma tarefa de refatoração, manutenção, infraestrutura ou documentação.
+title: "[Task]: "
+labels:
+  - tech-debt
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: Por que esta tarefa existe? Qual problema ou risco ela resolve?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Escopo
+      description: O que está incluído e, se necessário, o que está fora do escopo.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de conclusão
+      description: Resultados verificáveis para considerar a tarefa concluída.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Riscos e dependências
+      description: Dependências, impactos ou riscos conhecidos.
+    validations:
+      required: false
