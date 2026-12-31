@@ -1,6 +1,6 @@
 [project]
 name = "chainbench"
-version = "0.1.1"
+version = "0.1.2"
 description = "Cadeia de pequenos modelos de IA vs. modelo maior com carga dinâmica (Jetson)"
 readme = "README.md"
 requires-python = ">=3.10"
