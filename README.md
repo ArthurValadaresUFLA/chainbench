@@ -97,6 +97,11 @@ todos os checks verdes.
 Os testes do backend `hf` usam dublês de torch/transformers: verificam o fluxo, **não** a
 integração real. Antes de decidir, rode `-b hf` na placa.
 
+`tests/test_golden_outputs.py` compara todas as saídas (CSVs, `context.json`,
+`report.md` e SVGs normalizados) das execuções analítica e com medições contra
+`tests/golden/`. Mudanças intencionais no contrato observável devem ser revisadas e
+atualizadas com `UPDATE_GOLDEN=1 uv run pytest tests/test_golden_outputs.py`.
+
 ## Contribuição e governança
 
 O fluxo segue GitFlow adaptado: `master` recebe somente PR vindo de `develop`;
