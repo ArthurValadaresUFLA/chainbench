@@ -3,8 +3,8 @@
 ## Fluxo GitFlow
 
 - `master`: produção; recebe **somente** PR com head `develop`.
-- `develop`: integração; recebe PRs de `feature/*`, `fix/*`, `release/*`,
-  `hotfix/*`, `dependabot/*` e `release-please--*`.
+- `develop`: integração; recebe PRs de `feature/*`, `fix/*`, `docs/*`,
+  `release/*`, `hotfix/*`, `dependabot/*` e `release-please--*`.
 - Branches de trabalho nascem de `develop` e são mergeadas via PR com merge
   commit (`--no-ff`), nunca push direto.
 - `fix/<numero>-<slug>` para correções em desenvolvimento;
