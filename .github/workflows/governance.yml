@@ -1,0 +1,61 @@
+name: Governança
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [develop, master]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  governance:
+    name: Governança
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar política de branches, título e template
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const base = pr.base.ref;
+            const head = pr.head.ref;
+            const errors = [];
+
+            if (base === 'master') {
+              if (head !== 'develop') {
+                errors.push(`PR para master deve ter head 'develop' (recebido: '${head}')`);
+              }
+            } else if (base === 'develop') {
+              const allowed = ['feature/', 'fix/', 'release/', 'hotfix/', 'dependabot/', 'release-please--'];
+              if (!allowed.some((prefix) => head.startsWith(prefix))) {
+                errors.push(`Branch '${head}' não segue os prefixos permitidos: ${allowed.join(', ')}`);
+              }
+            } else {
+              errors.push(`PR deve ter base 'develop' ou 'master' (recebido: '${base}')`);
+            }
+
+            const title = pr.title || '';
+            const conventional = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: .+/;
+            if (!conventional.test(title)) {
+              errors.push('Título do PR deve seguir Conventional Commits (ex.: feat(domain): ...)');
+            }
+
+            const automation = head.startsWith('dependabot/') || head.startsWith('release-please--');
+            if (!automation) {
+              const body = pr.body || '';
+              if (!/^## Resumo\b/m.test(body)) {
+                errors.push('PR deve preencher a seção "## Resumo" do template');
+              }
+              if (!/^## Issues relacionadas\b/m.test(body)) {
+                errors.push('PR deve preencher a seção "## Issues relacionadas" do template');
+              }
+              if (!/#\d+/.test(body)) {
+                errors.push('PR deve referenciar ao menos uma issue (#N) em "Issues relacionadas"');
+              }
+            }
+
+            if (errors.length > 0) {
+              core.setFailed(errors.join('\n'));
+            }

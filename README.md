@@ -81,7 +81,7 @@ relatados). Com `-b hf`, cada pipeline roda em um processo próprio.
 | Facade | `runner.BenchmarkRunner` |
 | Repository | `catalog.py` |
 
-## Qualidade
+## Qualidade e CI
 
 ```bash
 uv run pytest --cov --cov-report=term-missing   # exige 95%
@@ -89,8 +89,29 @@ uv run mypy
 uv run ruff check . && uv run ruff format --check .
 ```
 
+O CI no GitHub executa lint (ruff), tipagem (mypy), testes unitários com cobertura e
+um job agregado `CI verde`; o workflow de governança valida política de branches,
+Conventional Commits e preenchimento do template de PR. Todo PR só é mergeável com
+todos os checks verdes.
+
 Os testes do backend `hf` usam dublês de torch/transformers: verificam o fluxo, **não** a
 integração real. Antes de decidir, rode `-b hf` na placa.
+
+## Contribuição e governança
+
+O fluxo segue GitFlow adaptado: `master` recebe somente PR vindo de `develop`;
+`develop` integra branches `feature/*`, `fix/*`, `release/*`, `hotfix/*`,
+`dependabot/*` e `release-please--*`. Issues e PRs usam templates em `.github/`;
+toda tarefa/erro vira issue adicionada ao Project Kanban **chainbench — Execução**.
+
+- Dependabot atualiza dependências `uv` e GitHub Actions semanalmente na `develop`.
+- Release Please gera changelog, versão e tags a partir de commits convencionais.
+- `gh` é instalado via `mise` (`.mise.toml`); scripts idempotentes:
+  ```bash
+  mise exec -- ./scripts/setup-github.sh   # proteção de branches e labels
+  mise exec -- ./scripts/setup-project.sh  # Project Kanban e issues
+  ```
+- Detalhes em [`CONTRIBUTING.md`](CONTRIBUTING.md) e em `docs/decisoes/`.
 
 Depois do primeiro `uv sync`, versione o `uv.lock` (o gancho `uv-lock` o verifica) e
 atualize os ganchos com `uv run pre-commit autoupdate`.

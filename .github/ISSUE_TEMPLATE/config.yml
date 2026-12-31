@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Guia de contribuição
+    url: https://github.com/ArthurValadaresUFLA/chainbench/blob/develop/CONTRIBUTING.md
+    about: Consulte o GitFlow, padrões de commits, CI e fluxo de issues antes de contribuir.
+  - name: Segurança
+    url: https://github.com/ArthurValadaresUFLA/chainbench/security/advisories/new
+    about: Relate vulnerabilidades de forma privada, sem abrir issue pública.
