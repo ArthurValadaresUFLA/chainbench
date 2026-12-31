@@ -28,7 +28,7 @@ jobs:
                 errors.push(`PR para master deve ter head 'develop' (recebido: '${head}')`);
               }
             } else if (base === 'develop') {
-              const allowed = ['feature/', 'fix/', 'release/', 'hotfix/', 'dependabot/', 'release-please--'];
+              const allowed = ['feature/', 'fix/', 'docs/', 'release/', 'hotfix/', 'dependabot/', 'release-please--'];
               if (!allowed.some((prefix) => head.startsWith(prefix))) {
                 errors.push(`Branch '${head}' não segue os prefixos permitidos: ${allowed.join(', ')}`);
               }

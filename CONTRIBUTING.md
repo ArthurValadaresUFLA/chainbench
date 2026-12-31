@@ -3,8 +3,8 @@
 ## Fluxo GitFlow
 
 - `master`: produção; recebe **somente** PR com head `develop`.
-- `develop`: integração; recebe PRs de `feature/*`, `fix/*`, `release/*`,
-  `hotfix/*`, `dependabot/*` e `release-please--*`.
+- `develop`: integração; recebe PRs de `feature/*`, `fix/*`, `docs/*`,
+  `release/*`, `hotfix/*`, `dependabot/*` e `release-please--*`.
 - Branches de trabalho nascem de `develop` e são mergeadas via PR com merge
   commit (`--no-ff`), nunca push direto.
 - `fix/<numero>-<slug>` para correções em desenvolvimento;
@@ -77,17 +77,17 @@ mise exec -- ./scripts/setup-github.sh
 mise exec -- ./scripts/setup-project.sh
 ```
 
-O `release-please` roda na `develop`; para que o PR de release dispare o CI é
-necessário configurar o segredo `RELEASE_PLEASE_TOKEN` (GitHub App ou PAT com
-permissões de conteúdo/PRs):
+O `release-please` roda na `develop` (com `target-branch: develop`). O script
+`scripts/setup-github.sh` habilita a permissão do repositório para workflows
+criarem PRs (`can_approve_pull_request_reviews`), e o PR de release dispara
+CI + Governança normalmente mesmo com o `GITHUB_TOKEN` padrão (verificado no
+PR #22). Recomenda-se ainda configurar um token dedicado `RELEASE_PLEASE_TOKEN`
+(GitHub App ou PAT com permissões de conteúdo/PRs) para não depender do token
+efêmero do Actions:
 
 ```bash
 mise exec -- gh secret set RELEASE_PLEASE_TOKEN
 ```
-
-Sem esse segredo o workflow usa `GITHUB_TOKEN` como fallback, mas PRs criados
-por ele não disparam novos workflows — configure o segredo para cumprir a
-regra de PR sempre verde.
 
 ## Projeto (Kanban)
 
