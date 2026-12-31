@@ -16,7 +16,7 @@ dependencies = [
 [project.optional-dependencies]
 hf = [
     "torch>=2.2",
-    "transformers>=4.46,<5",
+    "transformers>=5.20.2,<6",
     "accelerate>=0.34",
     "huggingface_hub>=0.25",
 ]
