@@ -31,7 +31,7 @@ atualizadas periodicamente pelo Dependabot.
 | Action / ferramenta | Última estável | Decisão |
 | --- | --- | --- |
 | `actions/checkout` | v7.0.1 | `@v7` |
-| `astral-sh/setup-uv` | v10.4.2 | `@v10` |
+| `astral-sh/setup-uv` | v10.4.2 | `@v10.4.2` (sem tag móvel v10) |
 | `actions/github-script` | v9.0.0 | `@v9` |
 | `googleapis/release-please-action` | v5.0.4 | `@v5` |
 | `pre-commit-hooks` | v6.0.0 | `rev: v6.0.0` |
