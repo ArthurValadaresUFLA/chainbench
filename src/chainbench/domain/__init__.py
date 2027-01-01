@@ -8,7 +8,9 @@ from enum import Enum
 from types import MappingProxyType
 from typing import Any
 
+from chainbench.domain.constants import DTYPE_BYTES, LANGUAGES
 from chainbench.domain.errors import ChainbenchError
+from chainbench.domain.families import family_meta
 
 
 class Task(str, Enum):
@@ -25,9 +27,6 @@ class Policy(str, Enum):
     RESIDENT = "resident"
     SEQUENTIAL = "sequential"
     LAYER_STREAMING = "layer_streaming"
-
-
-DTYPE_BYTES: dict[str, int] = {"fp32": 4, "fp16": 2}
 
 
 @dataclass(frozen=True)
@@ -123,7 +122,7 @@ class Scenario:
             raise ChainbenchError("repetitions e latency_budget_s devem ser positivos")
         if not self.samples or not self.pipelines or not self.intents:
             raise ChainbenchError("cenário sem amostras, pipelines ou intenções")
-        if self.language not in ("en", "pt"):
+        if self.language not in LANGUAGES:
             raise ChainbenchError(f"idioma sem suporte: {self.language}")
         if len({sample.id for sample in self.samples}) != len(self.samples):
             raise ChainbenchError("ids de amostra repetidos")
@@ -149,9 +148,14 @@ class Scenario:
             spec = self.models.get(key)
             if spec is None or spec.task is not task:
                 raise ChainbenchError(f"{pipeline.name}: modelo '{key}' inválido para {task.value}")
+            meta = family_meta(spec.family)
+            if meta.task != task.value:
+                raise ChainbenchError(
+                    f"{pipeline.name}: família '{spec.family}' não é de {task.value}"
+                )
         if pipeline.policy is Policy.LAYER_STREAMING:
             spec = self.models[pipeline.nlu]
-            if spec.family != "decoder_lm":
+            if not family_meta(spec.family).supports_layer_streaming:
                 raise ChainbenchError(f"{pipeline.name}: layer_streaming exige um LLM decoder")
             if not 0 <= pipeline.resident_layers < spec.layers:
                 raise ChainbenchError(

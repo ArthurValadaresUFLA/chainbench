@@ -9,6 +9,7 @@ from typing import Any
 from chainbench.backends.base import Backend
 from chainbench.domain import PipelineSpec, Sample, Scenario, StageResult, Task, Workload
 from chainbench.domain.errors import ChainbenchError
+from chainbench.domain.families import family_meta
 
 WORDS_PER_SECOND = 2.5
 CHARS_PER_TOKEN = 4
@@ -62,7 +63,7 @@ class AnalyticBackend(Backend):
         self._intents: dict[str, Any] = {}
 
     def prepare(self, pipeline: PipelineSpec, scenario: Scenario) -> None:
-        family = scenario.models[pipeline.nlu].family
+        family = family_meta(scenario.models[pipeline.nlu].family).name
         try:
             self._workload = WORKLOADS[family]
         except KeyError as error:

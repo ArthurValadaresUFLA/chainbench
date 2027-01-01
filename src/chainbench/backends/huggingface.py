@@ -10,7 +10,7 @@ from typing import Any
 from chainbench.backends.audio_cache import AudioCache
 from chainbench.backends.base import Backend
 from chainbench.backends.device import resolve_device
-from chainbench.backends.registry import RUNTIMES
+from chainbench.backends.registry import runtime_for
 from chainbench.backends.runtimes import Context, Runtime
 from chainbench.backends.strategies import (
     LoadingStrategy,
@@ -65,7 +65,7 @@ class HuggingFaceBackend(Backend):
     def _runtime(self, scenario: Scenario, key: str, resident_layers: int | None = None) -> Runtime:
         spec = scenario.models[key]
         path = model_dir(self.models_dir, spec)
-        return RUNTIMES[spec.family](spec, path, self.context, resident_layers)
+        return runtime_for(spec.family)(spec, path, self.context, resident_layers)
 
     def prepare(self, pipeline: PipelineSpec, scenario: Scenario) -> None:
         self._ctx = self._context(scenario)

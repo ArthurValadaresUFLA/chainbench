@@ -11,7 +11,9 @@ from abc import ABC, abstractmethod
 from typing import ClassVar
 
 from chainbench.domain import Compute, ModelSpec, Workload
+from chainbench.domain.constants import SAMPLE_RATE
 from chainbench.domain.errors import ChainbenchError
+from chainbench.domain.families import family_meta
 
 GIGA = 1e9
 WHISPER_AUDIO_POSITIONS = 1500  # janela fixa de 30 s
@@ -100,7 +102,7 @@ class VitsCost(CostModel):
 
     def estimate(self, spec: ModelSpec, load: Workload, dtype_bytes: int) -> Compute:
         gflops = 2 * spec.gmacs_per_audio_s * load.audio_seconds
-        activation = 16000 * load.audio_seconds * 64 * dtype_bytes
+        activation = SAMPLE_RATE * load.audio_seconds * 64 * dtype_bytes
         traffic = weights_gb(spec, dtype_bytes) * GIGA + 8 * activation
         return Compute(gflops, traffic / GIGA, activation / GIGA)
 
@@ -118,8 +120,8 @@ class CostRegistry:
     @classmethod
     def estimate(cls, spec: ModelSpec, load: Workload, dtype_bytes: int) -> Compute:
         """Delega à estratégia registrada para ``spec.family``."""
-        try:
-            model = cls._models[spec.family]
-        except KeyError as error:
-            raise ChainbenchError(f"família sem modelo de custo: {spec.family}") from error
+        family = family_meta(spec.family)
+        model = cls._models.get(family.name)
+        if model is None:
+            raise ChainbenchError(f"família sem modelo de custo: {spec.family}")
         return model.estimate(spec, load, dtype_bytes)

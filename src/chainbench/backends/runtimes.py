@@ -6,24 +6,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
 from chainbench.domain import Intent, ModelSpec, Workload
+from chainbench.domain.constants import HYPOTHESES, LANGUAGES, PROMPTS, SAMPLE_RATE
 from chainbench.domain.errors import ChainbenchError
-
-SAMPLE_RATE = 16000
-LANGUAGES = {"en": "english", "pt": "portuguese"}
-HYPOTHESES = {"en": "The user wants {}.", "pt": "O usuário quer {}."}
-PROMPTS = {
-    "en": (
-        "Classify the command given to an assistive robot.\n{options}\n"
-        "Command: {text}\nAnswer only with the option number."
-    ),
-    "pt": (
-        "Classifique o comando dado a um robô assistivo.\n{options}\n"
-        "Comando: {text}\nResponda apenas com o número da opção."
-    ),
-}
 
 
 @dataclass(frozen=True)
@@ -47,7 +34,6 @@ class Runtime(ABC):
 
     model_class: str
     processor_class = "AutoTokenizer"
-    supports_layer_streaming: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -139,7 +125,6 @@ class DecoderLMRuntime(Runtime):
     """
 
     model_class = "AutoModelForCausalLM"
-    supports_layer_streaming = True
 
     def load_options(self) -> dict[str, Any]:
         if self.resident_layers is None:
