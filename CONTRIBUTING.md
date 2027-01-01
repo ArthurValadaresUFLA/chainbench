@@ -57,7 +57,8 @@ uv run pre-commit run --all-files
 
 - A versão tem fonte única em `pyproject.toml`; `chainbench.__version__` é resolvido
   pelos metadados instalados, sem cópia literal em `__init__.py`. O Release Please
-  atualiza o `pyproject.toml` (e o manifesto/changelog) na `develop`.
+  atualiza o `pyproject.toml`, o manifesto, o changelog e a entrada de `chainbench`
+  no `uv.lock` (via `extra-files` TOML) na `develop`.
 - O wheel deve embutir `src/chainbench/data/`; `tests/test_packaging.py` verifica a
   fonte única, os recursos instalados e roda `uv build` para inspecionar dados,
   metadados e entry point.
