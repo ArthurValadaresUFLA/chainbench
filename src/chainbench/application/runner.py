@@ -50,6 +50,11 @@ class Failed:
 RunMessage = Tick | Done | Failed
 
 
+def _stage_output(result: StageResult) -> str | None:
+    """STT/TTS expõem texto; NLU expõe a intenção."""
+    return result.intent if result.task is Task.NLU else result.text
+
+
 def build_records(
     scenario: Scenario,
     pipeline: PipelineSpec,
@@ -59,37 +64,37 @@ def build_records(
 ) -> list[StageRecord]:
     """Combina os resultados do backend com os custos analíticos e a política."""
     stages: dict[Task, Footprint] = {}
+    prepared: list[tuple[StageResult, Footprint]] = []
     for result in results:
         spec = scenario.models[pipeline.model_key(result.task)]
         compute = CostRegistry.estimate(spec, result.workload, scenario.dtype_bytes)
-        stages[result.task] = Footprint(spec, weights_gb(spec, scenario.dtype_bytes), compute)
+        footprint = Footprint(spec, weights_gb(spec, scenario.dtype_bytes), compute)
+        stages[result.task] = footprint
+        prepared.append((result, footprint))
     policy = policy_for(pipeline)
     peak = policy.peak_memory_gb(stages)
-    records = []
-    for result in results:
-        footprint = stages[result.task]
-        records.append(
-            StageRecord(
-                pipeline=pipeline.name,
-                sample_id=sample.id,
-                repetition=repetition,
-                task=result.task,
-                model=footprint.spec.key,
-                gflops=footprint.compute.gflops,
-                mem_traffic_gb=footprint.compute.mem_traffic_gb,
-                disk_gb=policy.disk_gb(result.task, stages),
-                peak_mem_gb=peak,
-                measurement=result.measurement,
-                output=result.text or result.intent,
-                wer=(
-                    word_error_rate(sample.text, result.text)
-                    if result.task is Task.STT and result.text is not None
-                    else None
-                ),
-                intent_ok=None if result.intent is None else result.intent == sample.intent,
-            )
+    return [
+        StageRecord(
+            pipeline=pipeline.name,
+            sample_id=sample.id,
+            repetition=repetition,
+            task=result.task,
+            model=footprint.spec.key,
+            gflops=footprint.compute.gflops,
+            mem_traffic_gb=footprint.compute.mem_traffic_gb,
+            disk_gb=policy.disk_gb(result.task, stages),
+            peak_mem_gb=peak,
+            measurement=result.measurement,
+            output=_stage_output(result),
+            wer=(
+                word_error_rate(sample.text, result.text)
+                if result.task is Task.STT and result.text is not None
+                else None
+            ),
+            intent_ok=None if result.intent is None else result.intent == sample.intent,
         )
-    return records
+        for result, footprint in prepared
+    ]
 
 
 def run_pipeline(

@@ -68,23 +68,34 @@ def load_devices(path: Path = DATA_DIR / "devices.toml") -> list[Device]:
         raise ChainbenchError(f"perfil de dispositivo inválido: {error}") from error
 
 
+def _group_by_interaction(
+    records: Sequence[StageRecord],
+) -> dict[str, list[list[StageRecord]]]:
+    grouped: dict[str, dict[tuple[str, int], list[StageRecord]]] = {}
+    for record in records:
+        by_interaction = grouped.setdefault(record.pipeline, {})
+        by_interaction.setdefault((record.sample_id, record.repetition), []).append(record)
+    return {pipeline: list(stages.values()) for pipeline, stages in grouped.items()}
+
+
 def project(
     records: Sequence[StageRecord], devices: Sequence[Device], budget_s: float
 ) -> list[Projection]:
     """Projeta cada pipeline em cada dispositivo."""
+    grouped = _group_by_interaction(records)
+    peaks = {
+        pipeline: max(record.peak_mem_gb for stages in interactions for record in stages)
+        for pipeline, interactions in grouped.items()
+    }
     projections = []
-    pipelines = list(dict.fromkeys(r.pipeline for r in records))
     for device in devices:
-        for pipeline in pipelines:
-            chosen = [r for r in records if r.pipeline == pipeline]
-            totals: dict[tuple[str, int], float] = {}
-            for record in chosen:
-                key = (record.sample_id, record.repetition)
-                totals[key] = totals.get(key, 0.0) + device.stage_seconds(record)
-            latencies = tuple(totals.values())
+        for pipeline, interactions in grouped.items():
+            latencies = tuple(
+                sum(device.stage_seconds(record) for record in stages) for stages in interactions
+            )
             ordered = sorted(latencies)
             median = (ordered[(len(ordered) - 1) // 2] + ordered[len(ordered) // 2]) / 2
-            peak = max(r.peak_mem_gb for r in chosen)
+            peak = peaks[pipeline]
             projections.append(
                 Projection(
                     device=device.key,

@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from chainbench.analysis.metrics import Summary, summarize
-from chainbench.analysis.projection import load_devices, project
+from chainbench.analysis.context import analyze
+from chainbench.analysis.metrics import Summary
+from chainbench.analysis.projection import load_devices
 from chainbench.domain import Scenario, StageRecord
 from chainbench.domain.errors import ChainbenchError
 from chainbench.infrastructure import export, sysinfo
@@ -25,15 +26,15 @@ def write_outputs(
     devices = load_devices(devices_file) if devices_file else load_devices()
     if scenario.reference_device not in {d.key for d in devices}:
         raise ChainbenchError(f"dispositivo de referência ausente: {scenario.reference_device}")
-    summaries = summarize(records)
-    projections = project(records, devices, scenario.latency_budget_s)
+    analysis = analyze(records, devices, scenario.latency_budget_s)
     host = sysinfo.collect()
     context = export.build_context(scenario, backend, host, devices, failures)
-    export.export_all(out, scenario, records, summaries, projections, context)
+    export.export_all(out, scenario, records, analysis, context)
     data = plots.PlotData(
         records,
-        summaries,
-        projections,
+        analysis.interactions,
+        analysis.summaries,
+        analysis.projections,
         devices,
         scenario.models,
         scenario.reference_device,
@@ -41,6 +42,14 @@ def write_outputs(
     )
     charts = plots.render_all(data, out / "charts")
     report.write_report(
-        out, scenario, backend, host, summaries, projections, devices, charts, failures
+        out,
+        scenario,
+        backend,
+        host,
+        analysis.summaries,
+        analysis.projections,
+        devices,
+        charts,
+        failures,
     )
-    return summaries
+    return list(analysis.summaries)

@@ -89,7 +89,10 @@ são implementadas como estratégias com hooks de preparação e inferência, e 
 analítico escolhe a estimativa de workload pela família do NLU. Metadados das
 famílias (`domain/families.py`) e constantes compartilhadas (`domain/constants.py`)
 têm fonte única, validada na construção do cenário e usada por custos, runtimes e
-estratégias.
+estratégias. A análise compartilhada (`analysis/context.py`) agrupa interações uma
+vez e entrega o mesmo contexto a exportação, gráficos e relatório; a projeção agrupa
+os registros por pipeline uma única vez e `build_records` percorre os resultados em
+passada única.
 
 | Padrão | Onde |
 | --- | --- |

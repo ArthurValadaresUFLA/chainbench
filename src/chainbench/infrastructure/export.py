@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from chainbench.analysis.metrics import Summary, interactions
-from chainbench.analysis.projection import Device, Projection
+from chainbench.analysis.context import AnalysisContext
+from chainbench.analysis.projection import Device
 from chainbench.domain import Measurement, Scenario, StageRecord
 
 
@@ -37,8 +37,7 @@ def export_all(
     out: Path,
     scenario: Scenario,
     records: Sequence[StageRecord],
-    summaries: Sequence[Summary],
-    projections: Sequence[Projection],
+    analysis: AnalysisContext,
     context: Mapping[str, Any],
 ) -> list[Path]:
     """Gera ``dataset``, ``models``, ``results``, ``interactions``, ``summary``..."""
@@ -51,10 +50,10 @@ def export_all(
             if any(r.model == m.key for r in records)
         ],
         "results": [_record_row(r) for r in records],
-        "interactions": [asdict(i) for i in interactions(records)],
-        "summary": [asdict(s) for s in summaries],
+        "interactions": [asdict(i) for i in analysis.interactions],
+        "summary": [asdict(s) for s in analysis.summaries],
         "projections": [
-            {k: v for k, v in asdict(p).items() if k != "latencies_s"} for p in projections
+            {k: v for k, v in asdict(p).items() if k != "latencies_s"} for p in analysis.projections
         ],
     }
     paths = [write_csv(out / f"{name}.csv", rows) for name, rows in tables.items()]
