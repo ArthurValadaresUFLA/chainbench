@@ -141,8 +141,13 @@ def interactions(records: Sequence[StageRecord]) -> list[Interaction]:
 
 def summarize(records: Sequence[StageRecord]) -> list[Summary]:
     """Um :class:`Summary` por pipeline, na ordem de execução."""
+    return summarize_interactions(interactions(records))
+
+
+def summarize_interactions(items: Sequence[Interaction]) -> list[Summary]:
+    """Resume interações já agrupadas, sem reagrupar os registros."""
     groups: dict[str, list[Interaction]] = defaultdict(list)
-    for item in interactions(records):
+    for item in items:
         groups[item.pipeline].append(item)
     summaries = []
     for pipeline, items in groups.items():

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
 
-from chainbench.analysis.metrics import Summary
+from chainbench.analysis.metrics import Interaction, Summary
 from chainbench.analysis.projection import Device, Projection
 from chainbench.domain import ModelSpec, StageRecord
 from chainbench.presentation.plots.theme import BLUE, GRID, INK, MUTED, SURFACE
@@ -29,6 +29,7 @@ class PlotData:
     """Tudo o que os gráficos consomem."""
 
     records: Sequence[StageRecord]
+    interactions: Sequence[Interaction]
     summaries: Sequence[Summary]
     projections: Sequence[Projection]
     devices: Sequence[Device]

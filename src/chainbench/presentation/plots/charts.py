@@ -5,13 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, ClassVar
 
-from chainbench.analysis.metrics import Interaction, interactions
+from chainbench.analysis.metrics import Interaction
 from chainbench.presentation.plots.base import BoxChart, Chart, PlotData
 from chainbench.presentation.plots.theme import BLUE, GRID, INK, MUTED, STAGE_COLORS, SURFACE
 
 
 def _per_interaction(data: PlotData, pipeline: str, field: str) -> list[float]:
-    found: list[Interaction] = [i for i in interactions(data.records) if i.pipeline == pipeline]
+    found: list[Interaction] = [i for i in data.interactions if i.pipeline == pipeline]
     return [v for v in (getattr(i, field) for i in found) if v is not None]
 
 
