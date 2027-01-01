@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from chainbench.application.runner import run_pipeline
 from chainbench.backends import BackendConfig
+from chainbench.backends.audio_cache import AudioCache
+from chainbench.backends.device import resolve_device
 from chainbench.backends.huggingface import HuggingFaceBackend
+from chainbench.backends.runtimes import Context, Runtime, VitsRuntime
 from chainbench.domain import PipelineSpec, Policy, Scenario, Task
 from chainbench.domain.errors import ChainbenchError
 from chainbench.infrastructure.catalog import load_scenario
@@ -60,6 +64,60 @@ def test_every_policy_runs(
     assert records[0].measurement.gflops == 2
     assert records[3].measurement is not None and records[3].measurement.gflops is None
     assert (records[0].measurement.gpu_peak_mb is not None) is cuda
+
+
+def test_resolve_device_directly() -> None:
+    assert resolve_device(SimpleNamespace(cuda=None), "auto") == "cpu"
+    supported = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            get_device_capability=lambda: (8, 6),
+            get_arch_list=lambda: ["sm_86"],
+        )
+    )
+    assert resolve_device(supported, "auto") == "cuda"
+    unsupported = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            get_device_capability=lambda: (6, 1),
+            get_arch_list=lambda: ["sm_86"],
+        )
+    )
+    with pytest.warns(RuntimeWarning, match="sm_61"):
+        assert resolve_device(unsupported, "auto") == "cpu"
+
+
+def test_audio_cache_synthesizes_reuses_and_invalidates(scenario: Scenario, tmp_path: Path) -> None:
+    table = fakes.modules()
+    context = Context(
+        torch=table["torch"],
+        transformers=table["transformers"],
+        device="cpu",
+        language="en",
+        offload_dir=tmp_path / "offload",
+    )
+    created = 0
+
+    def runtime_for(target: Scenario, key: str) -> Runtime:
+        nonlocal created
+        created += 1
+        return VitsRuntime(target.models[key], tmp_path / key, context)
+
+    cache = AudioCache(tmp_path, runtime_for, table["torch"])
+    one = replace(scenario, samples=scenario.samples[:1])
+    first = cache.load(one)
+    assert created == 1
+    assert set(first) == {one.samples[0].id}
+    wav = next(tmp_path.glob("audio/*/*.wav"))
+    assert wav.with_suffix(".txt").read_text() == one.samples[0].text
+    cache.load(one)
+    assert created == 1
+    changed = replace(one, samples=(replace(one.samples[0], text="outro comando"),))
+    cache.load(changed)
+    assert created == 2
+    own = replace(one.samples[0], audio_path=str(wav))
+    cache.load(replace(one, samples=(own,)))
+    assert created == 2
 
 
 def test_unsupported_gpu_falls_back_to_cpu(
