@@ -84,7 +84,9 @@ Backends funcionam como context managers (fechando recursos mesmo em falhas), o
 `ResourceMonitor` sempre encerra sua thread e execuções isoladas usam mensagens
 tipadas e encerram o processo filho (`join`/`terminate`/`kill`/`close`). A execução
 retorna um `RunResult` com registros e falhas, e o progresso no-op fica separado da
-apresentação Rich.
+apresentação Rich. As políticas de carga (`resident`, `sequential`, `layer_streaming`)
+são implementadas como estratégias com hooks de preparação e inferência, e o backend
+analítico escolhe a estimativa de workload pela família do NLU.
 
 | Padrão | Onde |
 | --- | --- |

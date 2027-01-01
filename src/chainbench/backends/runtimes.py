@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from chainbench.domain import Intent, ModelSpec, Workload
 from chainbench.domain.errors import ChainbenchError
@@ -47,11 +47,19 @@ class Runtime(ABC):
 
     model_class: str
     processor_class = "AutoTokenizer"
+    supports_layer_streaming: ClassVar[bool] = False
 
-    def __init__(self, spec: ModelSpec, path: Path, context: Context) -> None:
+    def __init__(
+        self,
+        spec: ModelSpec,
+        path: Path,
+        context: Context,
+        resident_layers: int | None = None,
+    ) -> None:
         self.spec = spec
         self.path = path
         self.context = context
+        self.resident_layers = resident_layers
         self.model: Any = None
         self.processor: Any = None
 
@@ -131,7 +139,7 @@ class DecoderLMRuntime(Runtime):
     """
 
     model_class = "AutoModelForCausalLM"
-    resident_layers: int | None = None  # None = sem streaming
+    supports_layer_streaming = True
 
     def load_options(self) -> dict[str, Any]:
         if self.resident_layers is None:

@@ -60,6 +60,14 @@ def test_unknown_backend() -> None:
         BackendConfig("onnx").create()
 
 
+def test_analytic_backend_rejects_unknown_family(scenario: Scenario) -> None:
+    pipeline = scenario.pipelines[0]
+    model = replace(scenario.models[pipeline.nlu], family="rnn")
+    bad = replace(scenario, models={**scenario.models, pipeline.nlu: model})
+    with pytest.raises(ChainbenchError, match="workload"):
+        AnalyticBackend().prepare(pipeline, bad)
+
+
 def test_runner_reports_progress(scenario: Scenario) -> None:
     observer = NullProgress()
     result = BenchmarkRunner(BackendConfig(), observer=observer).run(scenario)
