@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,22 @@ def test_version_is_single_source() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert chainbench.__version__ == project["project"]["version"]
     assert chainbench.__version__ == metadata.version("chainbench")
+
+
+def test_release_versions_and_lock_are_synchronized() -> None:
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    manifest = json.loads((ROOT / ".release-please-manifest.json").read_text())
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    config = json.loads((ROOT / "release-please-config.json").read_text())
+    version = project["project"]["version"]
+    packages = {package["name"]: package for package in lock["package"]}
+    assert manifest["."] == version
+    assert packages["chainbench"]["version"] == version
+    assert {
+        "type": "toml",
+        "path": "uv.lock",
+        "jsonpath": "$.package[?(@.name.value=='chainbench')].version",
+    } in config["packages"]["."]["extra-files"]
 
 
 def test_data_resources_are_available() -> None:

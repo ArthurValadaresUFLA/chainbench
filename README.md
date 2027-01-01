@@ -151,7 +151,8 @@ O fluxo segue GitFlow adaptado: `master` recebe somente PR vindo de `develop`;
 toda tarefa/erro vira issue adicionada ao Project Kanban **chainbench — Execução**.
 
 - Dependabot atualiza dependências `uv` e GitHub Actions semanalmente na `develop`.
-- Release Please gera changelog, versão e tags a partir de commits convencionais.
+- Release Please gera changelog, versão e tags a partir de commits convencionais e
+  mantém `pyproject.toml`, `.release-please-manifest.json` e `uv.lock` sincronizados.
 - `gh` é instalado via `mise` (`.mise.toml`); scripts idempotentes:
   ```bash
   mise exec -- ./scripts/setup-github.sh   # proteção de branches e labels
