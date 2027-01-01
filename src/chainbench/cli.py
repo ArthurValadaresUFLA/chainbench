@@ -5,20 +5,21 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import click
 from rich.console import Console
 from rich.table import Table
 
-from chainbench import export, plots, report, sysinfo
+from chainbench import sysinfo
 from chainbench.backends import BACKENDS, BackendConfig
 from chainbench.catalog import load_scenario
-from chainbench.domain import Scenario, StageRecord
+from chainbench.domain import Scenario
 from chainbench.download import ModelDownloader, required_models
 from chainbench.errors import ChainbenchError
-from chainbench.metrics import Summary, summarize
+from chainbench.metrics import Summary
+from chainbench.output import write_outputs
 from chainbench.progress import RichProgress
-from chainbench.projection import load_devices, project
 from chainbench.runner import BenchmarkRunner
 
 scenario_option = click.option(
@@ -42,39 +43,6 @@ def select_pipelines(scenario: Scenario, names: Sequence[str]) -> Scenario:
     return replace(scenario, pipelines=tuple(p for p in scenario.pipelines if p.name in names))
 
 
-def write_outputs(
-    out: Path,
-    scenario: Scenario,
-    backend: str,
-    records: Sequence[StageRecord],
-    failures: dict[str, str],
-    devices_file: Path | None,
-) -> list[Summary]:
-    """Gera CSVs, contexto, gráficos e relatório."""
-    devices = load_devices(devices_file) if devices_file else load_devices()
-    if scenario.reference_device not in {d.key for d in devices}:
-        raise ChainbenchError(f"dispositivo de referência ausente: {scenario.reference_device}")
-    summaries = summarize(records)
-    projections = project(records, devices, scenario.latency_budget_s)
-    host = sysinfo.collect()
-    context = export.build_context(scenario, backend, host, devices, failures)
-    export.export_all(out, scenario, records, summaries, projections, context)
-    data = plots.PlotData(
-        records,
-        summaries,
-        projections,
-        devices,
-        scenario.models,
-        scenario.reference_device,
-        scenario.latency_budget_s,
-    )
-    charts = plots.render_all(data, out / "charts")
-    report.write_report(
-        out, scenario, backend, host, summaries, projections, devices, charts, failures
-    )
-    return summaries
-
-
 def summary_table(summaries: Sequence[Summary]) -> Table:
     """Tabela resumida para o terminal."""
     table = Table(title="Resumo por interação")
@@ -94,7 +62,17 @@ def summary_table(summaries: Sequence[Summary]) -> Table:
     return table
 
 
-@click.group()
+class ChainbenchGroup(click.Group):
+    """Converte erros esperados do domínio em mensagens de CLI."""
+
+    def invoke(self, ctx: click.Context) -> Any:
+        try:
+            return super().invoke(ctx)
+        except ChainbenchError as error:
+            raise click.ClickException(str(error)) from error
+
+
+@click.group(cls=ChainbenchGroup)
 @click.version_option(package_name="chainbench", prog_name="chainbench")
 def main() -> None:
     """Compara cadeias de modelos pequenos com um modelo maior em carga dinâmica."""
@@ -127,24 +105,19 @@ def run(
 ) -> None:
     """Executa o comparativo e gera o relatório."""
     console = Console()
-    try:
-        loaded = select_pipelines(load_scenario(scenario), names)
-        if repetitions:
-            loaded = replace(loaded, repetitions=repetitions)
-        if backend == "hf":
-            specs = required_models(loaded)
-            with RichProgress(len(specs), console) as progress:
-                ModelDownloader(models_dir).download_all(specs, progress)
-        total = len(loaded.pipelines) * len(loaded.samples) * loaded.repetitions
-        config = BackendConfig(backend, models_dir, device, count_flops)
-        with RichProgress(total, console) as progress:
-            runner = BenchmarkRunner(
-                config, backend == "hf" if isolate is None else isolate, progress
-            )
-            records = runner.run(loaded)
-        summaries = write_outputs(out, loaded, backend, records, runner.failures, devices_file)
-    except ChainbenchError as error:
-        raise click.ClickException(str(error)) from error
+    loaded = select_pipelines(load_scenario(scenario), names)
+    if repetitions:
+        loaded = replace(loaded, repetitions=repetitions)
+    if backend == "hf":
+        specs = required_models(loaded)
+        with RichProgress(len(specs), console) as progress:
+            ModelDownloader(models_dir).download_all(specs, progress)
+    total = len(loaded.pipelines) * len(loaded.samples) * loaded.repetitions
+    config = BackendConfig(backend, models_dir, device, count_flops)
+    with RichProgress(total, console) as progress:
+        runner = BenchmarkRunner(config, backend == "hf" if isolate is None else isolate, progress)
+        records = runner.run(loaded)
+    summaries = write_outputs(out, loaded, backend, records, runner.failures, devices_file)
     console.print(summary_table(summaries))
     for name, message in runner.failures.items():
         console.print(f"falhou: {name}: {message}", markup=False)
@@ -158,22 +131,16 @@ def run(
 @models_option
 def download(scenario: str, models_dir: Path) -> None:
     """Baixa os modelos do cenário."""
-    try:
-        specs = required_models(load_scenario(scenario))
-        with RichProgress(len(specs), Console()) as progress:
-            ModelDownloader(models_dir).download_all(specs, progress)
-    except ChainbenchError as error:
-        raise click.ClickException(str(error)) from error
+    specs = required_models(load_scenario(scenario))
+    with RichProgress(len(specs), Console()) as progress:
+        ModelDownloader(models_dir).download_all(specs, progress)
 
 
 @main.command("list")
 @scenario_option
 def list_pipelines(scenario: str) -> None:
     """Lista os pipelines de um cenário."""
-    try:
-        loaded = load_scenario(scenario)
-    except ChainbenchError as error:
-        raise click.ClickException(str(error)) from error
+    loaded = load_scenario(scenario)
     table = Table(title=loaded.name)
     for column in ("pipeline", "STT", "NLU", "TTS", "política"):
         table.add_column(column)

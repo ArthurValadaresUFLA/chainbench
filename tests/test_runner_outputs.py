@@ -11,9 +11,9 @@ import pytest
 from chainbench import plots
 from chainbench.backends import BackendConfig
 from chainbench.backends.analytic import AnalyticBackend
-from chainbench.cli import write_outputs
 from chainbench.domain import Scenario, StageRecord
 from chainbench.errors import ChainbenchError
+from chainbench.output import write_outputs
 from chainbench.progress import NullProgress
 from chainbench.runner import BenchmarkRunner, _child, run_isolated
 
