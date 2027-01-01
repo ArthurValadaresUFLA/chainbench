@@ -74,7 +74,9 @@ relatados). Com `-b hf`, cada pipeline roda em um processo próprio.
 Pacotes em camadas: `domain` (entidades e erros), `analysis` (custos, métricas,
 políticas e projeção), `application` (serviços e orquestração), `backends`
 (adaptadores de execução), `infrastructure` (I/O, catálogo e sistema) e
-`presentation` (CLI, gráficos, relatório e progresso).
+`presentation` (CLI, gráficos, relatório e progresso). Os gráficos em
+`presentation/plots` separam base, tema e gráficos, e carregam matplotlib somente
+quando há um gráfico para renderizar.
 
 | Padrão | Onde |
 | --- | --- |

@@ -100,3 +100,17 @@ def test_reference_device_must_exist(
 def test_latency_box_without_reference_is_empty(records: list[StageRecord]) -> None:
     data = plots.PlotData(records, [], [], [], {}, "none", 1.0)
     assert plots.LatencyBox().values(data, "chain-distilled") == []
+
+
+def test_render_all_handles_empty_data(tmp_path: Path) -> None:
+    data = plots.PlotData([], [], [], [], {}, "none", 1.0)
+    assert plots.render_all(data, tmp_path / "charts") == []
+
+
+def test_render_all_skips_charts_without_data(
+    scenario: Scenario, records: list[StageRecord], tmp_path: Path
+) -> None:
+    data = plots.PlotData(
+        records, [], [], [], scenario.models, scenario.reference_device, scenario.latency_budget_s
+    )
+    assert plots.render_all(data, tmp_path / "charts") == []

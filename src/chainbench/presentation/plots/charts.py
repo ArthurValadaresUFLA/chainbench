@@ -1,104 +1,13 @@
-"""Gráficos SVG (Template Method: cada gráfico só desenha o próprio conteúdo)."""
+"""Gráficos SVG individuais (Template Method)."""
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
 
-import matplotlib
-
-matplotlib.use("Agg")
-
-from matplotlib import pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, LogNorm
-from matplotlib.ticker import NullFormatter, ScalarFormatter
-
-from chainbench.analysis.metrics import Interaction, Summary, interactions
-from chainbench.analysis.projection import Device, Projection
-from chainbench.domain import ModelSpec, StageRecord, Task
-
-INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e1e0d9", "#fcfcfb"
-BLUE = "#2a78d6"
-STAGE_COLORS = {Task.STT: "#2a78d6", Task.NLU: "#1baf7a", Task.TTS: "#eda100"}
-
-
-@dataclass(frozen=True)
-class PlotData:
-    """Tudo o que os gráficos consomem."""
-
-    records: Sequence[StageRecord]
-    summaries: Sequence[Summary]
-    projections: Sequence[Projection]
-    devices: Sequence[Device]
-    models: dict[str, ModelSpec]
-    reference_device: str
-    budget_s: float
-
-    @property
-    def names(self) -> list[str]:
-        """Pipelines na ordem de execução."""
-        return [s.pipeline for s in self.summaries]
-
-
-class Chart(ABC):
-    """Gráfico salvo como ``<name>.svg``."""
-
-    name: ClassVar[str]
-    title: ClassVar[str]
-
-    def available(self, data: PlotData) -> bool:
-        """Se há dados para este gráfico."""
-        return True
-
-    @abstractmethod
-    def draw(self, axes: Any, data: PlotData) -> None:
-        """Desenha o conteúdo."""
-
-    def render(self, data: PlotData, out: Path) -> Path:
-        """Esqueleto comum: figura, estilo, desenho e gravação."""
-        figure, axes = plt.subplots(figsize=(10, max(4.0, 0.48 * len(data.names) + 1.6)))
-        figure.patch.set_facecolor(SURFACE)
-        axes.set_facecolor(SURFACE)
-        axes.spines[["top", "right"]].set_visible(False)
-        axes.spines[["left", "bottom"]].set_color(GRID)
-        axes.tick_params(colors=MUTED, length=0)
-        self.draw(axes, data)
-        axes.set_title(self.title, loc="left", color=INK, fontsize=12, pad=14)
-        path = out / f"{self.name}.svg"
-        figure.savefig(path, format="svg", bbox_inches="tight")
-        plt.close(figure)
-        return path
-
-
-class BoxChart(Chart):
-    """Distribuição por pipeline de um valor de cada interação."""
-
-    xlabel: ClassVar[str]
-
-    @abstractmethod
-    def values(self, data: PlotData, pipeline: str) -> list[float]:
-        """Amostra da distribuição."""
-
-    def draw(self, axes: Any, data: PlotData) -> None:
-        series = [self.values(data, name) for name in data.names]
-        axes.boxplot(
-            series,
-            orientation="horizontal",
-            patch_artist=True,
-            boxprops={"facecolor": "#cde2fb", "edgecolor": BLUE},
-            medianprops={"color": INK, "linewidth": 2},
-            whiskerprops={"color": BLUE},
-            capprops={"color": BLUE},
-            flierprops={"markeredgecolor": BLUE},
-        )
-        axes.set_yticks(range(1, len(data.names) + 1), data.names)
-        axes.invert_yaxis()
-        axes.set_xlabel(self.xlabel, color=MUTED)
-        axes.grid(axis="x", color=GRID, linewidth=0.8)
-        axes.set_axisbelow(True)
+from chainbench.analysis.metrics import Interaction, interactions
+from chainbench.presentation.plots.base import BoxChart, Chart, PlotData
+from chainbench.presentation.plots.theme import BLUE, GRID, INK, MUTED, STAGE_COLORS, SURFACE
 
 
 def _per_interaction(data: PlotData, pipeline: str, field: str) -> list[float]:
@@ -143,9 +52,6 @@ class MeasuredBox(BoxChart):
 
     field: ClassVar[str]
 
-    def available(self, data: PlotData) -> bool:
-        return all(self.values(data, name) for name in data.names)
-
     def values(self, data: PlotData, pipeline: str) -> list[float]:
         return _per_interaction(data, pipeline, self.field)
 
@@ -184,6 +90,9 @@ class StackedStageChart(Chart):
     field: ClassVar[str]
     xlabel: ClassVar[str]
 
+    def available(self, data: PlotData) -> bool:
+        return super().available(data) and bool(data.records)
+
     def draw(self, axes: Any, data: PlotData) -> None:
         left = [0.0] * len(data.names)
         for task, color in STAGE_COLORS.items():
@@ -194,7 +103,7 @@ class StackedStageChart(Chart):
                     for r in data.records
                     if r.pipeline == name and r.task is task
                 )
-                widths.append(values[len(values) // 2])
+                widths.append(values[len(values) // 2] if values else 0.0)
             axes.barh(
                 data.names,
                 widths,
@@ -268,7 +177,15 @@ class LatencyHeatmap(Chart):
     name = "mapa_dispositivos"
     title = "Latência mediana projetada (s); × = não cabe na memória"
 
+    def available(self, data: PlotData) -> bool:
+        if not super().available(data) or not data.devices:
+            return False
+        table = {(p.pipeline, p.device) for p in data.projections}
+        return all((name, d.key) in table for name in data.names for d in data.devices)
+
     def draw(self, axes: Any, data: PlotData) -> None:
+        from matplotlib.colors import LinearSegmentedColormap, LogNorm
+
         devices = [d.key for d in data.devices]
         table = {(p.pipeline, p.device): p for p in data.projections}
         matrix = [[table[name, d].median_s for d in devices] for name in data.names]
@@ -292,6 +209,8 @@ class TradeOff(Chart):
     title = "Operações × memória (quanto mais perto da origem, melhor)"
 
     def draw(self, axes: Any, data: PlotData) -> None:
+        from matplotlib.ticker import NullFormatter, ScalarFormatter
+
         for index, summary in enumerate(data.summaries, start=1):
             point = (summary.peak_mem_gb, summary.gflops_median)
             axes.scatter(*point, s=170, color=BLUE, edgecolors=SURFACE, linewidths=2)
@@ -313,6 +232,9 @@ class TradeOff(Chart):
 class ModelSizes(Chart):
     name = "tamanho_modelos"
     title = "Tamanho dos modelos (azul escuro = destilado)"
+
+    def available(self, data: PlotData) -> bool:
+        return super().available(data) and bool(data.records)
 
     def draw(self, axes: Any, data: PlotData) -> None:
         used = sorted(
@@ -343,7 +265,9 @@ class QualityChart(Chart):
     xlabel: ClassVar[str]
 
     def available(self, data: PlotData) -> bool:
-        return all(getattr(s, self.field) is not None for s in data.summaries)
+        return super().available(data) and all(
+            getattr(s, self.field) is not None for s in data.summaries
+        )
 
     def draw(self, axes: Any, data: PlotData) -> None:
         values = [100 * getattr(s, self.field) for s in data.summaries]
