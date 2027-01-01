@@ -3,11 +3,16 @@ from __future__ import annotations
 import runpy
 import subprocess
 import sys
+from io import StringIO
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
+from rich.console import Console
 
+from chainbench.analysis.metrics import summarize
+from chainbench.domain import Scenario, StageRecord
+from chainbench.domain.errors import ChainbenchError
 from chainbench.infrastructure.download import ModelDownloader
 from chainbench.presentation import cli
 
@@ -101,3 +106,20 @@ def test_module_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(SystemExit) as stop:
         runpy.run_module("chainbench", run_name="__main__")
     assert stop.value.code == 0
+
+
+def test_select_pipelines_and_summary_table_direct(
+    scenario: Scenario, records: list[StageRecord]
+) -> None:
+    assert cli.select_pipelines(scenario, []) is scenario
+    narrowed = cli.select_pipelines(scenario, ["chain-distilled"])
+    assert [p.name for p in narrowed.pipelines] == ["chain-distilled"]
+    with pytest.raises(ChainbenchError, match="desconhecidos"):
+        cli.select_pipelines(scenario, ["nope"])
+    summaries = summarize(records)
+    table = cli.summary_table(summaries)
+    assert table.row_count == len(summaries)
+    buffer = StringIO()
+    Console(file=buffer, width=200).print(table)
+    assert summaries[0].pipeline in buffer.getvalue()
+    assert "—" in buffer.getvalue()

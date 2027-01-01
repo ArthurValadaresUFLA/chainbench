@@ -218,3 +218,79 @@ def test_render_all_skips_charts_without_data(
         scenario.latency_budget_s,
     )
     assert plots.render_all(data, tmp_path / "charts") == []
+
+
+class _FakeQueue:
+    def __init__(self, messages: list[object]) -> None:
+        self.messages = messages
+        self.closed = False
+
+    def get(self, timeout: float) -> object:
+        if self.messages:
+            return self.messages.pop(0)
+        raise queue.Empty
+
+    def empty(self) -> bool:
+        return not self.messages
+
+    def close(self) -> None:
+        self.closed = True
+
+    def join_thread(self) -> None:
+        return None
+
+
+class _FakeProcess:
+    def __init__(self, exitcode: int = 137) -> None:
+        self.exitcode = exitcode
+        self.closed = False
+
+    def start(self) -> None:
+        return None
+
+    def is_alive(self) -> bool:
+        return False
+
+    def join(self, timeout: float | None = None) -> None:
+        return None
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _fake_context(
+    messages: list[object], exitcode: int = 137
+) -> tuple[object, _FakeQueue, _FakeProcess]:
+    channel = _FakeQueue(messages)
+    process = _FakeProcess(exitcode)
+
+    class Context:
+        def Queue(self) -> _FakeQueue:
+            return channel
+
+        def Process(self, target: object, args: tuple[object, ...]) -> _FakeProcess:
+            return process
+
+    return Context(), channel, process
+
+
+def test_isolated_dead_process_reports_exit_code(
+    scenario: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    context, channel, process = _fake_context([])
+    monkeypatch.setattr(
+        "chainbench.application.runner.multiprocessing.get_context", lambda name: context
+    )
+    with pytest.raises(ChainbenchError, match=r"processo encerrado.*137"):
+        run_isolated(BackendConfig(), scenario, scenario.pipelines[0], NullProgress())
+    assert channel.closed and process.closed
+
+
+def test_isolated_unexpected_message(scenario: Scenario, monkeypatch: pytest.MonkeyPatch) -> None:
+    context, channel, process = _fake_context([object()])
+    monkeypatch.setattr(
+        "chainbench.application.runner.multiprocessing.get_context", lambda name: context
+    )
+    with pytest.raises(ChainbenchError, match="mensagem inesperada"):
+        run_isolated(BackendConfig(), scenario, scenario.pipelines[0], NullProgress())
+    assert channel.closed and process.closed
