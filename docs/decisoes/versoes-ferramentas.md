@@ -21,8 +21,8 @@ exige Python mais novo, registramos a última versão estável compatível com 3
 | `pre-commit` | 4.7.0 | não (>=3.11) | `>=4.6.2` (última 3.10) |
 | `gh` (via mise) | 2.106.0 | — | `2.106.0` em `.mise.toml` |
 
-O extra `hf` continua com faixas compatíveis com o ambiente Jetson/PyTorch
-instalado (`torch>=2.2`, `transformers>=4.46,<5`, `accelerate>=0.34`,
+O extra `hf` usa faixas compatíveis com o ambiente Jetson/PyTorch instalado
+(`torch>=2.2`, `transformers>=5.20.2,<6`, `accelerate>=0.34`,
 `huggingface_hub>=0.25`); versões efetivas ficam travadas em `uv.lock` e são
 atualizadas periodicamente pelo Dependabot.
 

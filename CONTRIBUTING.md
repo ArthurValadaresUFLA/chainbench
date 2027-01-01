@@ -53,6 +53,21 @@ uv run pytest --cov --cov-report=term-missing
 uv run pre-commit run --all-files
 ```
 
+## Versão e empacotamento
+
+- A versão tem fonte única em `pyproject.toml`; `chainbench.__version__` é resolvido
+  pelos metadados instalados, sem cópia literal em `__init__.py`. O Release Please
+  atualiza o `pyproject.toml` (e o manifesto/changelog) na `develop`.
+- O wheel deve embutir `src/chainbench/data/`; `tests/test_packaging.py` verifica a
+  fonte única, os recursos instalados e roda `uv build` para inspecionar dados,
+  metadados e entry point.
+- Antes de abrir PR que altere empacotamento, rode:
+
+```bash
+uv build
+uvx --from dist/chainbench-*.whl chainbench list
+```
+
 O CI roda os mesmos checks em `push` para `develop` e em PRs para `develop` e
 `master`. Cobertura mínima: 95%. PRs do Dependabot e Release Please usam o
 mesmo CI.
