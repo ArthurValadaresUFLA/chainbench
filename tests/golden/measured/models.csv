@@ -1,0 +1,7 @@
+key,repo_id,task,family,params_m,layers,hidden,distilled,multilingual,vocab,encoder_params_m,encoder_layers,gmacs_per_audio_s
+distil-small-en,distil-whisper/distil-small.en,stt,whisper,166.0,4,768,True,False,51864,87.0,12,0.0
+whisper-base-en,openai/whisper-base.en,stt,whisper,72.6,6,512,False,False,51864,19.8,6,0.0
+nli-distilroberta,cross-encoder/nli-distilroberta-base,nlu,nli,82.1,6,768,True,False,50265,0.0,0,0.0
+smollm2-135m,HuggingFaceTB/SmolLM2-135M-Instruct,nlu,decoder_lm,134.5,30,576,False,False,49152,0.0,0,0.0
+qwen-1_5b,Qwen/Qwen2.5-1.5B-Instruct,nlu,decoder_lm,1544.0,28,1536,False,True,151936,0.0,0,0.0
+mms-tts-eng,facebook/mms-tts-eng,tts,vits,36.3,6,192,False,False,0,0.0,0,15.0
