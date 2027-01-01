@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
+from types import MappingProxyType
+from typing import Any
+
+from chainbench.domain.errors import ChainbenchError
 
 
 class Task(str, Enum):
@@ -82,7 +87,7 @@ class PipelineSpec:
 
 @dataclass(frozen=True)
 class Scenario:
-    """Contexto completo de uma simulação."""
+    """Contexto completo de uma simulação; valida suas invariantes ao construir."""
 
     name: str
     language: str
@@ -92,10 +97,66 @@ class Scenario:
     latency_budget_s: float
     reference_tts: str
     reference_device: str
-    models: dict[str, ModelSpec]
+    models: Mapping[str, ModelSpec]
     intents: tuple[Intent, ...]
     samples: tuple[Sample, ...]
     pipelines: tuple[PipelineSpec, ...]
+
+    def __post_init__(self) -> None:
+        models = MappingProxyType(dict(self.models))
+        object.__setattr__(self, "models", models)
+        self._validate()
+
+    def __getstate__(self) -> dict[str, Any]:
+        return {**self.__dict__, "models": dict(self.models)}
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        object.__setattr__(self, "models", MappingProxyType(dict(state["models"])))
+        for key, value in state.items():
+            if key != "models":
+                object.__setattr__(self, key, value)
+
+    def _validate(self) -> None:
+        if self.dtype not in DTYPE_BYTES:
+            raise ChainbenchError(f"dtype desconhecido: {self.dtype}")
+        if self.repetitions < 1 or self.latency_budget_s <= 0:
+            raise ChainbenchError("repetitions e latency_budget_s devem ser positivos")
+        if not self.samples or not self.pipelines or not self.intents:
+            raise ChainbenchError("cenário sem amostras, pipelines ou intenções")
+        if self.language not in ("en", "pt"):
+            raise ChainbenchError(f"idioma sem suporte: {self.language}")
+        if len({sample.id for sample in self.samples}) != len(self.samples):
+            raise ChainbenchError("ids de amostra repetidos")
+        if len({intent.name for intent in self.intents}) != len(self.intents):
+            raise ChainbenchError("nomes de intenção repetidos")
+        names = [p.name for p in self.pipelines]
+        if len(names) != len(set(names)):
+            raise ChainbenchError("nomes de pipeline repetidos")
+        if self.reference_tts not in self.models:
+            raise ChainbenchError(f"reference_tts desconhecido: {self.reference_tts}")
+        if self.models[self.reference_tts].task is not Task.TTS:
+            raise ChainbenchError(f"reference_tts não é TTS: {self.reference_tts}")
+        intents = {intent.name for intent in self.intents}
+        unknown = sorted({s.intent for s in self.samples} - intents)
+        if unknown:
+            raise ChainbenchError(f"intenções do dataset não declaradas: {unknown}")
+        for pipeline in self.pipelines:
+            self._validate_pipeline(pipeline)
+
+    def _validate_pipeline(self, pipeline: PipelineSpec) -> None:
+        for task in Task:
+            key = pipeline.model_key(task)
+            spec = self.models.get(key)
+            if spec is None or spec.task is not task:
+                raise ChainbenchError(f"{pipeline.name}: modelo '{key}' inválido para {task.value}")
+        if pipeline.policy is Policy.LAYER_STREAMING:
+            spec = self.models[pipeline.nlu]
+            if spec.family != "decoder_lm":
+                raise ChainbenchError(f"{pipeline.name}: layer_streaming exige um LLM decoder")
+            if not 0 <= pipeline.resident_layers < spec.layers:
+                raise ChainbenchError(
+                    f"{pipeline.name}: resident_layers fora de [0, {spec.layers})"
+                )
 
     @property
     def dtype_bytes(self) -> int:

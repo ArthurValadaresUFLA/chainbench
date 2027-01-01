@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
@@ -32,7 +32,7 @@ class PlotData:
     summaries: Sequence[Summary]
     projections: Sequence[Projection]
     devices: Sequence[Device]
-    models: dict[str, ModelSpec]
+    models: Mapping[str, ModelSpec]
     reference_device: str
     budget_s: float
 

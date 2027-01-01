@@ -50,12 +50,16 @@ def test_isolated_errors_are_propagated(scenario: Scenario) -> None:
         run_isolated(BackendConfig("nope"), scenario, scenario.pipelines[0], NullProgress())
 
 
-def test_child_process_messages(scenario: Scenario) -> None:
+def test_child_process_messages(scenario: Scenario, monkeypatch: pytest.MonkeyPatch) -> None:
     channel: queue.Queue[tuple[str, object]] = queue.Queue()
     _child(channel, BackendConfig(), scenario, scenario.pipelines[0])
     assert [channel.get()[0] for _ in range(channel.qsize())] == ["tick"] * 6 + ["done"]
-    broken = replace(scenario, models={})
-    _child(channel, BackendConfig(), broken, scenario.pipelines[0])
+
+    def boom(*args: object, **kwargs: object) -> list[StageRecord]:
+        raise ChainbenchError("falha no filho")
+
+    monkeypatch.setattr("chainbench.application.runner.run_pipeline", boom)
+    _child(channel, BackendConfig(), scenario, scenario.pipelines[0])
     assert channel.get()[0] == "error"
 
 

@@ -77,7 +77,9 @@ políticas e projeção), `application` (serviços e orquestração), `backends`
 `presentation` (CLI, gráficos, relatório e progresso). Os gráficos em
 `presentation/plots` separam base, tema e gráficos, e carregam matplotlib somente
 quando há um gráfico para renderizar. Em `backends`, a resolução de dispositivo,
-o cache de áudio e o registro de runtimes ficam em módulos próprios.
+o cache de áudio e o registro de runtimes ficam em módulos próprios. O domínio
+valida suas invariantes na construção (incluindo unicidade de IDs/nomes, referência
+de TTS e perfis de dispositivo positivos) e mantém o catálogo de modelos imutável.
 
 | Padrão | Onde |
 | --- | --- |
