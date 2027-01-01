@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 
@@ -49,15 +50,26 @@ class Processor:
         return messages[0]["content"]
 
 
+@dataclass
+class Fakes:
+    """Estado local de uma instalação de dublês; cada teste cria o seu."""
+
+    loads: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    labels: dict[str, int] = field(default_factory=lambda: {"contradiction": 0, "Entailment": 1})
+    generate_error: Exception | None = None
+    modules: dict[str, Any] = field(default_factory=dict)
+
+    def __getitem__(self, name: str) -> Any:
+        return self.modules[name]
+
+
 class Model:
     """Escolhe sempre a segunda intenção."""
 
-    labels: ClassVar[dict[str, int]] = {"contradiction": 0, "Entailment": 1}
-    loads: ClassVar[list[tuple[str, dict[str, Any]]]] = []
-
-    def __init__(self, kind: str) -> None:
+    def __init__(self, kind: str, state: Fakes) -> None:
         self.kind = kind
-        self.config = SimpleNamespace(label2id=self.labels, sampling_rate=16000)
+        self.state = state
+        self.config = SimpleNamespace(label2id=state.labels, sampling_rate=16000)
 
     def to(self, device: str) -> Model:
         return self
@@ -66,6 +78,8 @@ class Model:
         return self
 
     def generate(self, features: Any, **options: Any) -> Any:
+        if self.state.generate_error is not None:
+            raise self.state.generate_error
         return np.zeros((1, 6))
 
     def __call__(self, **inputs: Any) -> Any:
@@ -80,10 +94,10 @@ class Model:
         return SimpleNamespace(logits=logits)
 
 
-def _auto(kind: str) -> Any:
+def _auto(kind: str, state: Fakes) -> Any:
     def from_pretrained(path: Path, **options: Any) -> Model:
-        Model.loads.append((kind, options))
-        return Model(kind)
+        state.loads.append((kind, options))
+        return Model(kind, state)
 
     return SimpleNamespace(from_pretrained=from_pretrained)
 
@@ -92,13 +106,14 @@ def modules(
     cuda: bool = False,
     capability: tuple[int, int] = (8, 6),
     archs: tuple[str, ...] = ("sm_75", "sm_80", "sm_86", "sm_90"),
-) -> dict[str, Any]:
+) -> Fakes:
+    state = Fakes()
     processor = SimpleNamespace(from_pretrained=lambda path: Processor())
     transformers = SimpleNamespace(
         AutoTokenizer=processor,
         AutoProcessor=processor,
         **{
-            name: _auto(name)
+            name: _auto(name, state)
             for name in (
                 "AutoModelForSpeechSeq2Seq",
                 "AutoModelForSequenceClassification",
@@ -137,9 +152,10 @@ def modules(
         def get_total_flops(self) -> int:
             return 2_000_000_000
 
-    return {
+    state.modules = {
         "torch": torch,
         "transformers": transformers,
         "accelerate": SimpleNamespace(),
         "torch.utils.flop_counter": SimpleNamespace(FlopCounterMode=Counter),
     }
+    return state

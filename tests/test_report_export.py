@@ -9,7 +9,7 @@ from chainbench.analysis.metrics import Interaction
 from chainbench.analysis.projection import load_devices, project
 from chainbench.domain import Scenario, StageRecord
 from chainbench.domain.errors import ChainbenchError
-from chainbench.infrastructure.export import RESULT_COLUMNS, export_all, write_csv
+from chainbench.infrastructure.export import RESULT_COLUMNS, build_context, export_all, write_csv
 from chainbench.infrastructure.serialization import columns_of, rows_of, to_plain
 from chainbench.presentation.report import ReportBuilder
 
@@ -103,3 +103,11 @@ def test_report_builder_measured_section(
     assert not any("Execução analítica" in block for block in builder.header())
     assert builder.measured_section()[0] == "## Medições no hospedeiro e qualidade"
     assert builder.failures_section() == []
+
+
+def test_build_context_serializes_enums(scenario: Scenario) -> None:
+    devices = load_devices()
+    context = build_context(scenario, "analytic", {"sistema": "Linux"}, devices, {"p": "erro"})
+    assert context["pipelines"][0]["policy"] == scenario.pipelines[0].policy.value
+    assert context["perfis_de_dispositivo"][0]["key"] == devices[0].key
+    assert context["falhas"] == {"p": "erro"}

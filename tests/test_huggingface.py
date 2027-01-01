@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from chainbench.application.runner import run_pipeline
-from chainbench.backends import BackendConfig
+from chainbench.backends import BackendConfig, registry
 from chainbench.backends.audio_cache import AudioCache
 from chainbench.backends.device import resolve_device
 from chainbench.backends.huggingface import HuggingFaceBackend
@@ -30,12 +30,12 @@ def models_dir(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def install(monkeypatch: pytest.MonkeyPatch, cuda: bool = False, **options: Any) -> None:
+def install(monkeypatch: pytest.MonkeyPatch, cuda: bool = False, **options: Any) -> fakes.Fakes:
     table = fakes.modules(cuda, **options)
     for module in ("huggingface", "strategies"):
         name = f"chainbench.backends.{module}.import_optional"
         monkeypatch.setattr(name, table.__getitem__)
-    fakes.Model.loads.clear()
+    return table
 
 
 def pipeline(scenario: Scenario, name: str) -> PipelineSpec:
@@ -66,8 +66,39 @@ def test_every_policy_runs(
     assert (records[0].measurement.gpu_peak_mb is not None) is cuda
 
 
+def test_fakes_do_not_share_state() -> None:
+    first, second = fakes.modules(), fakes.modules()
+    first.loads.append(("x", {}))
+    first.labels.clear()
+    first.generate_error = RuntimeError("x")
+    assert second.loads == []
+    assert second.labels
+    assert second.generate_error is None
+
+
 def test_resolve_device_directly() -> None:
     assert resolve_device(SimpleNamespace(cuda=None), "auto") == "cpu"
+    assert resolve_device(SimpleNamespace(cuda=None), "cpu") == "cpu"
+    available = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True))
+    assert resolve_device(available, "auto") == "cuda"
+    no_archs = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            get_device_capability=lambda: (8, 6),
+            get_arch_list=lambda: [],
+        )
+    )
+    assert resolve_device(no_archs, "auto") == "cuda"
+    broken = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            get_device_capability=lambda: (_ for _ in ()).throw(RuntimeError("erro")),
+            get_arch_list=lambda: ["sm_86"],
+        )
+    )
+    assert resolve_device(broken, "auto") == "cuda"
+    missing = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True))
+    assert resolve_device(missing, "auto") == "cuda"
     supported = SimpleNamespace(
         cuda=SimpleNamespace(
             is_available=lambda: True,
@@ -123,12 +154,12 @@ def test_audio_cache_synthesizes_reuses_and_invalidates(scenario: Scenario, tmp_
 def test_unsupported_gpu_falls_back_to_cpu(
     scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    install(monkeypatch, cuda=True, capability=(6, 1))
+    env = install(monkeypatch, cuda=True, capability=(6, 1))
     backend = HuggingFaceBackend(models_dir, count_flops=False)
     with pytest.warns(RuntimeWarning, match="sm_61"):
         backend.prepare(pipeline(scenario, "chain-llm-135m-seq"), scenario)
     assert backend.context.device == "cpu"
-    vits = next(o for kind, o in fakes.Model.loads if kind == "VitsModel")
+    vits = next(o for kind, o in env.loads if kind == "VitsModel")
     assert vits["torch_dtype"] == "fp32"
     backend.close()
 
@@ -155,12 +186,10 @@ def test_explicit_cuda_without_kernels_fails_clearly(
 def test_streaming_device_map(
     scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    install(monkeypatch)
+    env = install(monkeypatch)
     backend = HuggingFaceBackend(models_dir, count_flops=False)
     backend.prepare(pipeline(scenario, "large-stream-14"), scenario)
-    options: dict[str, Any] = next(
-        o for kind, o in fakes.Model.loads if kind == "AutoModelForCausalLM"
-    )
+    options: dict[str, Any] = next(o for kind, o in env.loads if kind == "AutoModelForCausalLM")
     layers = [v for k, v in options["device_map"].items() if k.startswith("model.layers.")]
     assert layers.count("cpu") == 14 and layers.count("disk") == 14
     backend.close()
@@ -169,36 +198,39 @@ def test_streaming_device_map(
 def test_audio_cache_and_user_audio(
     scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    install(monkeypatch)
+    env = install(monkeypatch)
     spec = pipeline(scenario, "chain-llm-135m-seq")
     HuggingFaceBackend(models_dir).prepare(spec, scenario)
-    assert any(kind == "VitsModel" for kind, _ in fakes.Model.loads)
-    fakes.Model.loads.clear()
+    assert any(kind == "VitsModel" for kind, _ in env.loads)
+    env.loads.clear()
     HuggingFaceBackend(models_dir).prepare(spec, scenario)
-    assert not fakes.Model.loads  # cache reaproveitado; política sequencial adia a carga
+    assert not env.loads  # cache reaproveitado; política sequencial adia a carga
     wav = next(models_dir.glob("audio/*/*.wav"))
     own = replace(scenario, samples=(replace(scenario.samples[0], audio_path=str(wav)),))
     HuggingFaceBackend(models_dir).prepare(spec, own)
 
 
 def test_errors(scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    install(monkeypatch)
+    env = install(monkeypatch)
     backend = HuggingFaceBackend(models_dir, "cpu")
+    with pytest.raises(ChainbenchError, match="prepare"):
+        _ = backend.context
     backend.close()
     with pytest.raises(ChainbenchError, match="prepare"):
         backend.run_sample(scenario.samples[0])
     bad = PipelineSpec("p", "whisper-base-en", "nli-roberta", "mms-tts-eng", Policy.LAYER_STREAMING)
     with pytest.raises(ChainbenchError, match="decoder"):
         backend.prepare(bad, scenario)
-    monkeypatch.setattr(fakes.Model, "labels", {"x": 0})
+    env.labels.clear()
+    env.labels["x"] = 0
     backend.prepare(pipeline(scenario, "chain-distilled"), scenario)
     with pytest.raises(ChainbenchError, match="entailment"):
         backend.run_sample(scenario.samples[0])
-    backend.prepare(pipeline(scenario, "chain-llm-135m"), scenario)
-    backend._scenario = replace(
+    expanded = replace(
         scenario,
         intents=scenario.intents + tuple(Intent(f"i{n}", "d", "r") for n in range(10)),
     )
+    backend.prepare(pipeline(scenario, "chain-llm-135m"), expanded)
     with pytest.raises(ChainbenchError, match="9 intenções"):
         backend.run_sample(scenario.samples[0])
 
@@ -206,17 +238,22 @@ def test_errors(scenario: Scenario, models_dir: Path, monkeypatch: pytest.Monkey
 def test_sequential_unloads_on_inference_error(
     scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    install(monkeypatch)
+    env = install(monkeypatch)
+    env.generate_error = RuntimeError("falha na inferência")
+    unloaded: list[str] = []
+    original_unload = Runtime.unload
+
+    def unload(runtime: Runtime) -> None:
+        unloaded.append(runtime.spec.key)
+        original_unload(runtime)
+
+    monkeypatch.setattr(Runtime, "unload", unload)
+    spec = pipeline(scenario, "chain-llm-135m-seq")
     backend = HuggingFaceBackend(models_dir, count_flops=False)
-    backend.prepare(pipeline(scenario, "chain-llm-135m-seq"), scenario)
-
-    def fail(*args: object, **kwargs: object) -> None:
-        raise RuntimeError("falha na inferência")
-
-    monkeypatch.setattr(fakes.Model, "generate", fail)
+    backend.prepare(spec, scenario)
     with pytest.raises(RuntimeError, match="falha na inferência"):
         backend.run_sample(scenario.samples[0])
-    assert all(runtime.model is None for runtime in backend._runtimes.values())
+    assert unloaded == [spec.stt]
     backend.close()
 
 
@@ -226,3 +263,32 @@ def test_multilingual_whisper(models_dir: Path, monkeypatch: pytest.MonkeyPatch)
     backend = HuggingFaceBackend(models_dir)
     backend.prepare(scenario.pipelines[0], replace(scenario, samples=scenario.samples[:1]))
     assert backend.run_sample(scenario.samples[0])[0].text == "stop now"
+
+
+def test_runtime_for_missing_implementation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delitem(registry.RUNTIMES, "vits")
+    with pytest.raises(ChainbenchError, match="runtime"):
+        registry.runtime_for("vits")
+
+
+def test_missing_measurement_is_reported(
+    scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install(monkeypatch)
+
+    class NoResultMonitor:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            self.result = None
+
+        def __enter__(self) -> NoResultMonitor:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr("chainbench.backends.huggingface.ResourceMonitor", NoResultMonitor)
+    backend = HuggingFaceBackend(models_dir, count_flops=False)
+    backend.prepare(pipeline(scenario, "chain-distilled"), scenario)
+    with pytest.raises(ChainbenchError, match="medição"):
+        backend.run_sample(scenario.samples[0])
+    backend.close()

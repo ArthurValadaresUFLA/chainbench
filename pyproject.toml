@@ -45,6 +45,9 @@ packages = ["src/chainbench"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "--strict-markers"
+markers = [
+    "integration: testes opcionais com bibliotecas e pesos reais (desativados por padrão)",
+]
 
 [tool.coverage.run]
 source = ["chainbench"]

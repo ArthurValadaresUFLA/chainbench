@@ -120,8 +120,11 @@ um job agregado `CI verde`; o workflow de governança valida política de branch
 Conventional Commits e preenchimento do template de PR. Todo PR só é mergeável com
 todos os checks verdes.
 
-Os testes do backend `hf` usam dublês de torch/transformers: verificam o fluxo, **não** a
-integração real. Antes de decidir, rode `-b hf` na placa.
+Os testes do backend `hf` usam dublês de torch/transformers com estado local por
+teste: verificam o fluxo, **não** a integração real. A integração real opcional fica em
+`tests/test_hf_integration.py`, marcada com `integration` e desativada por padrão; rode
+com `CHAINBENCH_HF_INTEGRATION=1 uv run --frozen pytest -m integration` (requer o extra
+`hf` e baixa os modelos do menor pipeline). Antes de decidir, rode `-b hf` na placa.
 
 `tests/test_golden_outputs.py` compara todas as saídas (CSVs, `context.json`,
 `report.md` e SVGs normalizados) das execuções analítica e com medições contra
