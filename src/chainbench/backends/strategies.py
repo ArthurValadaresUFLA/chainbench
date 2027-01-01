@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from chainbench.backends.runtimes import Context, Runtime
 from chainbench.domain import PipelineSpec, Policy, Task
 from chainbench.domain.errors import ChainbenchError
+from chainbench.domain.families import family_meta
 from chainbench.infrastructure.download import import_optional
 from chainbench.infrastructure.monitor import drop_page_cache
 
@@ -80,7 +81,7 @@ class LayerStreamingStrategy(LoadingStrategy):
         return self._resident_layers if task is Task.NLU else None
 
     def prepare(self, runtimes: Mapping[Task, Runtime], context: Context) -> None:
-        if not runtimes[Task.NLU].supports_layer_streaming:
+        if not family_meta(runtimes[Task.NLU].spec.family).supports_layer_streaming:
             raise ChainbenchError("layer_streaming exige um LLM decoder")
         import_optional("accelerate")
         for runtime in runtimes.values():

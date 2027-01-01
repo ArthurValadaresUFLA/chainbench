@@ -82,6 +82,16 @@ def test_validation_rejects(scenario: Scenario, changes: dict[str, Any]) -> None
         replace(scenario, **changes)
 
 
+def test_domain_rejects_unknown_or_mismatched_family(scenario: Scenario) -> None:
+    pipeline = scenario.pipelines[0]
+    stt = replace(scenario.models[pipeline.stt], family="nli")
+    with pytest.raises(ChainbenchError, match="família"):
+        replace(scenario, models={**scenario.models, pipeline.stt: stt})
+    unknown = replace(scenario.models[pipeline.stt], family="rnn")
+    with pytest.raises(ChainbenchError, match="desconhecida"):
+        replace(scenario, models={**scenario.models, pipeline.stt: unknown})
+
+
 def test_domain_rejects_duplicate_ids_and_intents(scenario: Scenario) -> None:
     with pytest.raises(ChainbenchError, match="amostra"):
         replace(scenario, samples=(scenario.samples[0], scenario.samples[0]))

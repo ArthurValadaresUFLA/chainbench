@@ -6,8 +6,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from chainbench.backends.runtimes import SAMPLE_RATE, Runtime
+from chainbench.backends.runtimes import Runtime
 from chainbench.domain import Scenario
+from chainbench.domain.constants import SAMPLE_RATE
 from chainbench.infrastructure.audio import read_wav, write_wav
 
 

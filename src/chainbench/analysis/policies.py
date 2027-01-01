@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from chainbench.domain import Compute, ModelSpec, PipelineSpec, Policy, Task
@@ -79,10 +79,13 @@ class LayerStreamingPolicy(LoadingPolicy):
         return self._layer_gb(nlu) * streamed_layers * nlu.compute.weight_passes
 
 
+POLICY_BUILDERS: dict[Policy, Callable[[PipelineSpec], LoadingPolicy]] = {
+    Policy.RESIDENT: lambda pipeline: ResidentPolicy(),
+    Policy.SEQUENTIAL: lambda pipeline: SequentialPolicy(),
+    Policy.LAYER_STREAMING: lambda pipeline: LayerStreamingPolicy(pipeline.resident_layers),
+}
+
+
 def policy_for(pipeline: PipelineSpec) -> LoadingPolicy:
     """Factory das políticas de carga."""
-    if pipeline.policy is Policy.SEQUENTIAL:
-        return SequentialPolicy()
-    if pipeline.policy is Policy.LAYER_STREAMING:
-        return LayerStreamingPolicy(pipeline.resident_layers)
-    return ResidentPolicy()
+    return POLICY_BUILDERS[pipeline.policy](pipeline)

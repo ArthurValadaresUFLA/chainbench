@@ -60,12 +60,12 @@ def test_unknown_backend() -> None:
         BackendConfig("onnx").create()
 
 
-def test_analytic_backend_rejects_unknown_family(scenario: Scenario) -> None:
-    pipeline = scenario.pipelines[0]
-    model = replace(scenario.models[pipeline.nlu], family="rnn")
-    bad = replace(scenario, models={**scenario.models, pipeline.nlu: model})
+def test_analytic_backend_reports_missing_workload(
+    scenario: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("chainbench.backends.analytic.WORKLOADS", {})
     with pytest.raises(ChainbenchError, match="workload"):
-        AnalyticBackend().prepare(pipeline, bad)
+        AnalyticBackend().prepare(scenario.pipelines[0], scenario)
 
 
 def test_runner_reports_progress(scenario: Scenario) -> None:
