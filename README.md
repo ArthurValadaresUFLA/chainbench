@@ -79,6 +79,7 @@ relatados). Com `-b hf`, cada pipeline roda em um processo próprio.
 | Template Method | `plots.Chart`, `plots.BoxChart` |
 | Observer | `progress.ProgressObserver` |
 | Facade | `runner.BenchmarkRunner` |
+| Service | `output.write_outputs` |
 | Repository | `catalog.py` |
 
 ## Qualidade e CI

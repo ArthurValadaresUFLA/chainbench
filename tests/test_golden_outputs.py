@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 from chainbench import sysinfo
-from chainbench.cli import write_outputs
 from chainbench.domain import Scenario, StageRecord
+from chainbench.output import write_outputs
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
 HOST = {
