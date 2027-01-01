@@ -5,31 +5,45 @@ from __future__ import annotations
 import csv
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import fields
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from chainbench.analysis.context import AnalysisContext
-from chainbench.analysis.projection import Device
-from chainbench.domain import Measurement, Scenario, StageRecord
+from chainbench.analysis.metrics import Interaction, Summary
+from chainbench.analysis.projection import Device, Projection
+from chainbench.domain import Measurement, ModelSpec, Sample, Scenario, StageRecord
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure.serialization import columns_of, rows_of, to_plain
+
+RESULT_COLUMNS = [
+    *columns_of(StageRecord, exclude=("measurement",)),
+    *(f"measured_{field.name}" for field in fields(Measurement)),
+]
 
 
-def write_csv(path: Path, rows: Sequence[Mapping[str, Any]]) -> Path:
-    """Grava dicionários homogêneos; valores ``None`` ficam vazios."""
+def write_csv(
+    path: Path,
+    rows: Sequence[Mapping[str, Any]],
+    fieldnames: Sequence[str] | None = None,
+) -> Path:
+    """Grava dicionários homogêneos; linhas vazias exigem colunas explícitas."""
+    columns = list(fieldnames) if fieldnames is not None else (list(rows[0]) if rows else [])
+    if not columns:
+        raise ChainbenchError(f"CSV sem linhas exige colunas explícitas: {path.name}")
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
         writer.writerows(rows)
     return path
 
 
 def _record_row(record: StageRecord) -> dict[str, Any]:
-    row = asdict(record)
-    row["task"] = record.task.value
+    row = cast(dict[str, Any], to_plain(record))
     measurement = row.pop("measurement") or {}
-    for name in Measurement.__dataclass_fields__:
-        row[f"measured_{name}"] = measurement.get(name)
+    for field in fields(Measurement):
+        row[f"measured_{field.name}"] = measurement.get(field.name)
     return row
 
 
@@ -42,21 +56,24 @@ def export_all(
 ) -> list[Path]:
     """Gera ``dataset``, ``models``, ``results``, ``interactions``, ``summary``..."""
     out.mkdir(parents=True, exist_ok=True)
-    tables: dict[str, list[dict[str, Any]]] = {
-        "dataset": [asdict(s) for s in scenario.samples],
-        "models": [
-            {**asdict(m), "task": m.task.value}
-            for m in scenario.models.values()
-            if any(r.model == m.key for r in records)
-        ],
-        "results": [_record_row(r) for r in records],
-        "interactions": [asdict(i) for i in analysis.interactions],
-        "summary": [asdict(s) for s in analysis.summaries],
-        "projections": [
-            {k: v for k, v in asdict(p).items() if k != "latencies_s"} for p in analysis.projections
-        ],
+    used_models = [m for m in scenario.models.values() if any(r.model == m.key for r in records)]
+    tables: dict[str, tuple[list[dict[str, Any]], list[str]]] = {
+        "dataset": (rows_of(list(scenario.samples)), columns_of(Sample)),
+        "models": (rows_of(used_models), columns_of(ModelSpec)),
+        "results": ([_record_row(r) for r in records], RESULT_COLUMNS),
+        "interactions": (
+            rows_of(list(analysis.interactions)),
+            columns_of(Interaction),
+        ),
+        "summary": (rows_of(list(analysis.summaries)), columns_of(Summary)),
+        "projections": (
+            rows_of(list(analysis.projections), exclude=("latencies_s",)),
+            columns_of(Projection, exclude=("latencies_s",)),
+        ),
     }
-    paths = [write_csv(out / f"{name}.csv", rows) for name, rows in tables.items()]
+    paths = [
+        write_csv(out / f"{name}.csv", rows, columns) for name, (rows, columns) in tables.items()
+    ]
     context_path = out / "context.json"
     context_path.write_text(json.dumps(context, indent=2, ensure_ascii=False), encoding="utf-8")
     return [*paths, context_path]
@@ -84,9 +101,9 @@ def build_context(
             "dispositivo_referencia": scenario.reference_device,
             "amostras": len(scenario.samples),
         },
-        "intencoes": [asdict(i) for i in scenario.intents],
-        "pipelines": [{**asdict(p), "policy": p.policy.value} for p in scenario.pipelines],
+        "intencoes": to_plain(scenario.intents),
+        "pipelines": to_plain(scenario.pipelines),
         "hospedeiro": dict(host),
-        "perfis_de_dispositivo": [asdict(d) for d in devices],
+        "perfis_de_dispositivo": to_plain(devices),
         "falhas": dict(failures),
     }

@@ -92,7 +92,9 @@ têm fonte única, validada na construção do cenário e usada por custos, runt
 estratégias. A análise compartilhada (`analysis/context.py`) agrupa interações uma
 vez e entrega o mesmo contexto a exportação, gráficos e relatório; a projeção agrupa
 os registros por pipeline uma única vez e `build_records` percorre os resultados em
-passada única.
+passada única. A conversão de dataclasses/Enums para exportação fica centralizada em
+`infrastructure/serialization.py`, `write_csv` exige colunas explícitas para tabelas
+vazias e o relatório é montado seção a seção por `ReportBuilder`.
 
 | Padrão | Onde |
 | --- | --- |
