@@ -32,7 +32,7 @@ def models_dir(tmp_path: Path) -> Path:
 
 def install(monkeypatch: pytest.MonkeyPatch, cuda: bool = False, **options: Any) -> None:
     table = fakes.modules(cuda, **options)
-    for module in ("huggingface",):
+    for module in ("huggingface", "strategies"):
         name = f"chainbench.backends.{module}.import_optional"
         monkeypatch.setattr(name, table.__getitem__)
     fakes.Model.loads.clear()
