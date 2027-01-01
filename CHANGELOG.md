@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/ArthurValadaresUFLA/chainbench/compare/chainbench-v0.2.0...chainbench-v0.2.1) (2027-01-01)
+
+
+### Documentation
+
+* documentar Auto-add habilitado no Kanban ([d2b097a](https://github.com/ArthurValadaresUFLA/chainbench/commit/d2b097aec0d0ecf407a5f47d3c8fb15cc9325d0e))
+* documentar Auto-add habilitado no Kanban ([2aa6ce7](https://github.com/ArthurValadaresUFLA/chainbench/commit/2aa6ce7a049262c235a20b8fbb5f4cfd1a2ba88d)), refs [#23](https://github.com/ArthurValadaresUFLA/chainbench/issues/23)
+
 ## [0.2.0](https://github.com/ArthurValadaresUFLA/chainbench/compare/chainbench-v0.1.2...chainbench-v0.2.0) (2027-01-01)
 
 
