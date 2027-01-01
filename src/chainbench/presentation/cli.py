@@ -11,16 +11,16 @@ import click
 from rich.console import Console
 from rich.table import Table
 
-from chainbench import sysinfo
+from chainbench.analysis.metrics import Summary
+from chainbench.application.output import write_outputs
+from chainbench.application.runner import BenchmarkRunner
 from chainbench.backends import BACKENDS, BackendConfig
-from chainbench.catalog import load_scenario
 from chainbench.domain import Scenario
-from chainbench.download import ModelDownloader, required_models
-from chainbench.errors import ChainbenchError
-from chainbench.metrics import Summary
-from chainbench.output import write_outputs
-from chainbench.progress import RichProgress
-from chainbench.runner import BenchmarkRunner
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure import sysinfo
+from chainbench.infrastructure.catalog import load_scenario
+from chainbench.infrastructure.download import ModelDownloader, required_models
+from chainbench.presentation.progress import RichProgress
 
 scenario_option = click.option(
     "--scenario", "-s", default="en", show_default=True, help="'en', 'pt' ou caminho .toml."

@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from typing import ClassVar
 
 from chainbench.domain import Compute, ModelSpec, Workload
-from chainbench.errors import ChainbenchError
+from chainbench.domain.errors import ChainbenchError
 
 GIGA = 1e9
 WHISPER_AUDIO_POSITIONS = 1500  # janela fixa de 30 s

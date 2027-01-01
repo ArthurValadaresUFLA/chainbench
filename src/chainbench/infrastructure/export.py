@@ -10,9 +10,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from chainbench.analysis.metrics import Summary, interactions
+from chainbench.analysis.projection import Device, Projection
 from chainbench.domain import Measurement, Scenario, StageRecord
-from chainbench.metrics import Summary, interactions
-from chainbench.projection import Device, Projection
 
 
 def write_csv(path: Path, rows: Sequence[Mapping[str, Any]]) -> Path:

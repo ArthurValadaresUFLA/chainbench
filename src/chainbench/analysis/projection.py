@@ -6,9 +6,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from chainbench.catalog import DATA_DIR, read_toml
 from chainbench.domain import StageRecord
-from chainbench.errors import ChainbenchError
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure.catalog import DATA_DIR, read_toml
 
 
 @dataclass(frozen=True)

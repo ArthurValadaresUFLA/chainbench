@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from chainbench import metrics
+from chainbench.analysis import metrics
+from chainbench.analysis.projection import load_devices, project
+from chainbench.application.runner import build_records
 from chainbench.domain import Sample, Scenario, StageRecord, StageResult, Task, Workload
-from chainbench.errors import ChainbenchError
-from chainbench.projection import load_devices, project
-from chainbench.report import recommend
-from chainbench.runner import build_records
+from chainbench.domain.errors import ChainbenchError
+from chainbench.presentation.report import recommend
 
 
 @pytest.mark.parametrize(

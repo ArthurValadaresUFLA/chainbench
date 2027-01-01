@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from chainbench import audio, download, monitor, sysinfo
-from chainbench.catalog import load_scenario
-from chainbench.errors import ChainbenchError
-from chainbench.progress import NullProgress, RichProgress
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure import audio, download, monitor, sysinfo
+from chainbench.infrastructure.catalog import load_scenario
+from chainbench.presentation.progress import NullProgress, RichProgress
 
 
 def test_resource_monitor_measures_work() -> None:

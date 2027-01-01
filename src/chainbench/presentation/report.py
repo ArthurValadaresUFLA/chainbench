@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from chainbench.analysis.metrics import Summary
+from chainbench.analysis.projection import Device, Projection
 from chainbench.domain import Scenario
-from chainbench.metrics import Summary
-from chainbench.projection import Device, Projection
 
 LIMITATIONS = """\
 - GFLOPs, tráfego de memória, pico de memória e leitura de disco são **estimativas

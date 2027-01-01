@@ -8,13 +8,13 @@ from typing import Any
 
 import pytest
 
+from chainbench.application.runner import run_pipeline
 from chainbench.backends import BackendConfig
 from chainbench.backends.huggingface import HuggingFaceBackend
-from chainbench.catalog import load_scenario
 from chainbench.domain import PipelineSpec, Policy, Scenario, Task
-from chainbench.errors import ChainbenchError
-from chainbench.progress import NullProgress
-from chainbench.runner import run_pipeline
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure.catalog import load_scenario
+from chainbench.presentation.progress import NullProgress
 from tests import fakes
 
 

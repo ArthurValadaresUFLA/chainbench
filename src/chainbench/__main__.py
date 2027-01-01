@@ -1,5 +1,5 @@
 """Permite ``python -m chainbench``."""
 
-from chainbench.cli import main
+from chainbench.presentation.cli import main
 
 main()
