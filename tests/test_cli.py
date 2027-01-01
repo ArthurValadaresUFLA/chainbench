@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import runpy
+import subprocess
 import sys
 from pathlib import Path
 
@@ -78,6 +79,21 @@ def test_list_and_sysinfo() -> None:
 def test_bad_scenario(command: str) -> None:
     code, output = invoke(command, "-s", "xx")
     assert code == 1 and "não foi possível ler" in output
+
+
+def test_list_and_sysinfo_do_not_load_matplotlib() -> None:
+    code = (
+        "import sys; from click.testing import CliRunner; "
+        "from chainbench.presentation.cli import main; "
+        "runner = CliRunner(); "
+        "assert runner.invoke(main, ['list']).exit_code == 0; "
+        "assert runner.invoke(main, ['sysinfo']).exit_code == 0; "
+        "print('matplotlib' in sys.modules)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], check=True, capture_output=True, text=True
+    )
+    assert result.stdout.strip() == "False"
 
 
 def test_module_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
