@@ -25,7 +25,7 @@ def scenario() -> Scenario:
 
 @pytest.fixture
 def records(scenario: Scenario) -> list[StageRecord]:
-    return BenchmarkRunner(BackendConfig()).run(scenario)
+    return BenchmarkRunner(BackendConfig()).run(scenario).records
 
 
 @pytest.fixture

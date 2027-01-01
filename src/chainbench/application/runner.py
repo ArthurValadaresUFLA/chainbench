@@ -6,11 +6,14 @@ import multiprocessing
 import queue
 import traceback
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from chainbench.analysis.costs import CostRegistry, weights_gb
 from chainbench.analysis.metrics import word_error_rate
 from chainbench.analysis.policies import Footprint, policy_for
+from chainbench.application.progress import NullProgress, ProgressObserver
+from chainbench.application.result import RunResult
 from chainbench.backends import BackendConfig
 from chainbench.domain import (
     PipelineSpec,
@@ -21,7 +24,30 @@ from chainbench.domain import (
     Task,
 )
 from chainbench.domain.errors import ChainbenchError
-from chainbench.presentation.progress import NullProgress, ProgressObserver
+
+
+@dataclass(frozen=True)
+class Tick:
+    """Avanço de uma unidade de trabalho no processo filho."""
+
+    label: str
+
+
+@dataclass(frozen=True)
+class Done:
+    """Registros produzidos pelo processo filho."""
+
+    records: list[StageRecord]
+
+
+@dataclass(frozen=True)
+class Failed:
+    """Erro fatal reportado pelo processo filho."""
+
+    message: str
+
+
+RunMessage = Tick | Done | Failed
 
 
 def build_records(
@@ -73,9 +99,8 @@ def run_pipeline(
     observer: ProgressObserver,
 ) -> list[StageRecord]:
     """Executa todas as amostras e repetições de um pipeline."""
-    backend = config.create()
     records: list[StageRecord] = []
-    try:
+    with config.create() as backend:
         backend.prepare(pipeline, scenario)
         backend.warmup(scenario.samples[0])
         for repetition in range(scenario.repetitions):
@@ -83,8 +108,6 @@ def run_pipeline(
                 results = backend.run_sample(sample)
                 records += build_records(scenario, pipeline, sample, repetition, results)
                 observer.advance(pipeline.name)
-    finally:
-        backend.close()
     return records
 
 
@@ -93,16 +116,27 @@ class _QueueObserver:
         self._channel = channel
 
     def advance(self, label: str) -> None:
-        self._channel.put(("tick", label))
+        self._channel.put(Tick(label))
 
 
 def _child(channel: Any, config: BackendConfig, scenario: Scenario, pipeline: PipelineSpec) -> None:
     try:
         records = run_pipeline(config, scenario, pipeline, _QueueObserver(channel))
-        channel.put(("done", records))
+        channel.put(Done(records))
     except Exception as error:  # fronteira de processo: tudo vira mensagem
         detail = str(error) if isinstance(error, ChainbenchError) else traceback.format_exc()
-        channel.put(("error", detail))
+        channel.put(Failed(detail))
+
+
+def _finish_process(process: Any) -> None:
+    """Garante que o processo filho termine e libere seus recursos."""
+    process.join(timeout=30)
+    if process.is_alive():
+        process.terminate()
+        process.join(timeout=5)
+    if process.is_alive():
+        process.kill()
+        process.join()
 
 
 def run_isolated(
@@ -119,23 +153,28 @@ def run_isolated(
     try:
         while True:
             try:
-                kind, payload = channel.get(timeout=0.5)
+                message: RunMessage = channel.get(timeout=0.5)
             except queue.Empty:
                 if not process.is_alive() and channel.empty():
                     raise ChainbenchError(
                         f"processo encerrado (código {process.exitcode}); falta de memória?"
                     ) from None
                 continue
-            if kind == "tick":
-                observer.advance(payload)
-            elif kind == "error":
-                raise ChainbenchError(payload)
+            if isinstance(message, Tick):
+                observer.advance(message.label)
+            elif isinstance(message, Failed):
+                raise ChainbenchError(message.message)
+            elif isinstance(message, Done):
+                return list(message.records)
             else:
-                return list(payload)
+                raise ChainbenchError(f"mensagem inesperada do processo: {message!r}")
     finally:
-        process.join(timeout=30)
-        if process.is_alive():
-            process.terminate()
+        try:
+            _finish_process(process)
+        finally:
+            channel.close()
+            channel.join_thread()
+            process.close()
 
 
 class BenchmarkRunner:
@@ -150,17 +189,16 @@ class BenchmarkRunner:
         self.config = config
         self.observer = observer or NullProgress()
         self._execute: Callable[..., list[StageRecord]] = run_isolated if isolate else run_pipeline
-        self.failures: dict[str, str] = {}
 
-    def run(self, scenario: Scenario) -> list[StageRecord]:
-        """Devolve os registros de todos os pipelines bem-sucedidos."""
+    def run(self, scenario: Scenario) -> RunResult:
+        """Devolve registros e falhas de todos os pipelines."""
         records: list[StageRecord] = []
-        self.failures = {}
+        failures: dict[str, str] = {}
         for pipeline in scenario.pipelines:
             try:
                 records += self._execute(self.config, scenario, pipeline, self.observer)
             except Exception as error:
-                self.failures[pipeline.name] = str(error)
+                failures[pipeline.name] = str(error)
         if not records:
-            raise ChainbenchError(f"nenhum pipeline concluiu: {self.failures}")
-        return records
+            raise ChainbenchError(f"nenhum pipeline concluiu: {failures}")
+        return RunResult(records, failures)

@@ -80,6 +80,11 @@ quando há um gráfico para renderizar. Em `backends`, a resolução de disposit
 o cache de áudio e o registro de runtimes ficam em módulos próprios. O domínio
 valida suas invariantes na construção (incluindo unicidade de IDs/nomes, referência
 de TTS e perfis de dispositivo positivos) e mantém o catálogo de modelos imutável.
+Backends funcionam como context managers (fechando recursos mesmo em falhas), o
+`ResourceMonitor` sempre encerra sua thread e execuções isoladas usam mensagens
+tipadas e encerram o processo filho (`join`/`terminate`/`kill`/`close`). A execução
+retorna um `RunResult` com registros e falhas, e o progresso no-op fica separado da
+apresentação Rich.
 
 | Padrão | Onde |
 | --- | --- |

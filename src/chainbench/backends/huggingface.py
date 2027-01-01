@@ -36,6 +36,14 @@ class HuggingFaceBackend(Backend):
         self._runtimes: dict[Task, Runtime] = {}
         self._audio: dict[str, Any] = {}
         self._counted: set[str] = set()
+        self._ctx: Context | None = None
+
+    @property
+    def context(self) -> Context:
+        """Contexto de execução criado por ``prepare``."""
+        if self._ctx is None:
+            raise ChainbenchError("prepare() deve ser chamado antes de usar o contexto")
+        return self._ctx
 
     def _context(self, scenario: Scenario) -> Context:
         torch = import_optional("torch")
@@ -55,7 +63,7 @@ class HuggingFaceBackend(Backend):
         return RUNTIMES[spec.family](spec, path, self.context)
 
     def prepare(self, pipeline: PipelineSpec, scenario: Scenario) -> None:
-        self.context = self._context(scenario)
+        self._ctx = self._context(scenario)
         self._pipeline = pipeline
         self._scenario = scenario
         downloader = ModelDownloader(self.models_dir)
@@ -83,17 +91,20 @@ class HuggingFaceBackend(Backend):
                 drop_page_cache(self.context.offload_dir)
         cuda = self.context.torch.cuda if self.context.device == "cuda" else None
         monitor = ResourceMonitor(cuda=cuda)
-        with monitor, self.context.torch.inference_mode():
+        try:
+            with monitor, self.context.torch.inference_mode():
+                if sequential:
+                    runtime.load()
+                output, load = runtime.infer(payload)
+            measurement = monitor.result
+            if measurement is None:
+                raise ChainbenchError("medição de recursos indisponível")
+            measurement = self._with_flops(measurement, runtime, payload)
+            return output, StageResult(task, load, measurement)
+        finally:
             if sequential:
-                runtime.load()
-            output, load = runtime.infer(payload)
-        measurement = monitor.result
-        assert measurement is not None
-        measurement = self._with_flops(measurement, runtime, payload)
-        if sequential:
-            runtime.unload()
-            self._free()
-        return output, StageResult(task, load, measurement)
+                runtime.unload()
+                self._free()
 
     def _with_flops(self, measurement: Measurement, runtime: Runtime, payload: Any) -> Measurement:
         """Conta FLOPs numa passada extra, não cronometrada, uma vez por etapa."""
@@ -133,5 +144,6 @@ class HuggingFaceBackend(Backend):
         for runtime in self._runtimes.values():
             runtime.unload()
         self._runtimes = {}
-        if hasattr(self, "context"):
+        if self._ctx is not None:
             self._free()
+            self._ctx = None

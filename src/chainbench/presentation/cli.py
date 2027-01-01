@@ -116,13 +116,13 @@ def run(
     config = BackendConfig(backend, models_dir, device, count_flops)
     with RichProgress(total, console) as progress:
         runner = BenchmarkRunner(config, backend == "hf" if isolate is None else isolate, progress)
-        records = runner.run(loaded)
-    summaries = write_outputs(out, loaded, backend, records, runner.failures, devices_file)
+        result = runner.run(loaded)
+    summaries = write_outputs(out, loaded, backend, result.records, result.failures, devices_file)
     console.print(summary_table(summaries))
-    for name, message in runner.failures.items():
+    for name, message in result.failures.items():
         console.print(f"falhou: {name}: {message}", markup=False)
     console.print(f"Relatório: {out / 'report.md'}", markup=False)
-    if runner.failures:
+    if result.failures:
         raise SystemExit(2)
 
 
