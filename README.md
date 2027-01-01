@@ -99,13 +99,25 @@ vazias e o relatório é montado seção a seção por `ReportBuilder`.
 | Padrão | Onde |
 | --- | --- |
 | Strategy | `analysis.costs.CostModel`, `analysis.policies.LoadingPolicy`, `backends.base.Backend` |
-| Factory | `BackendConfig.create`, `policy_for`, `runtimes.RUNTIMES` |
+| Factory | `BackendConfig.create`, `policy_for`, `backends.registry.runtime_for` |
 | Adapter | `backends/runtimes.py` |
 | Template Method | `presentation.plots.Chart`, `presentation.plots.BoxChart` |
 | Observer | `presentation.progress.ProgressObserver` |
 | Facade | `application.runner.BenchmarkRunner` |
 | Service | `application.output.write_outputs` |
 | Repository | `infrastructure.catalog` |
+
+## Empacotamento e versão
+
+A versão do projeto tem fonte única em `pyproject.toml`; `chainbench.__version__` lê
+os metadados instalados (`importlib.metadata`) e o CLI expõe `chainbench --version`.
+O build inclui os arquivos de `src/chainbench/data/` no wheel:
+
+```bash
+uv build
+uv run pytest tests/test_packaging.py
+uvx --from dist/chainbench-*.whl chainbench list   # smoke test do wheel
+```
 
 ## Qualidade e CI
 
