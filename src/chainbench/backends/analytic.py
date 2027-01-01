@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from abc import ABC, abstractmethod
 from typing import Any
 
 from chainbench.backends.base import Backend
@@ -13,6 +14,34 @@ WORDS_PER_SECOND = 2.5
 CHARS_PER_TOKEN = 4
 LLM_PROMPT_TOKENS = 110
 NLI_HYPOTHESIS_TOKENS = 12
+
+
+class WorkloadStrategy(ABC):
+    """Estima a carga do NLU conforme a família do modelo."""
+
+    @abstractmethod
+    def nlu(self, text_tokens: int, candidates: int) -> Workload:
+        """Carga estimada de uma inferência do NLU."""
+
+
+class NliWorkload(WorkloadStrategy):
+    """Encoder de inferência textual: hipótese por intenção."""
+
+    def nlu(self, text_tokens: int, candidates: int) -> Workload:
+        return Workload(input_tokens=text_tokens + NLI_HYPOTHESIS_TOKENS, candidates=candidates)
+
+
+class DecoderLMWorkload(WorkloadStrategy):
+    """LLM que recebe o comando e o prompt do sistema em uma passada."""
+
+    def nlu(self, text_tokens: int, candidates: int) -> Workload:
+        return Workload(input_tokens=text_tokens + LLM_PROMPT_TOKENS)
+
+
+WORKLOADS: dict[str, WorkloadStrategy] = {
+    "nli": NliWorkload(),
+    "decoder_lm": DecoderLMWorkload(),
+}
 
 
 def tokens_of(text: str) -> int:
@@ -29,23 +58,22 @@ class AnalyticBackend(Backend):
     """Gera cargas determinísticas, que variam conforme a amostra."""
 
     def __init__(self) -> None:
-        self._family: str | None = None
+        self._workload: WorkloadStrategy | None = None
         self._intents: dict[str, Any] = {}
 
     def prepare(self, pipeline: PipelineSpec, scenario: Scenario) -> None:
-        self._family = scenario.models[pipeline.nlu].family
+        family = scenario.models[pipeline.nlu].family
+        try:
+            self._workload = WORKLOADS[family]
+        except KeyError as error:
+            raise ChainbenchError(f"família sem workload analítico: {family}") from error
         self._intents = {i.name: i for i in scenario.intents}
 
     def run_sample(self, sample: Sample) -> list[StageResult]:
-        if self._family is None:
+        if self._workload is None:
             raise ChainbenchError("prepare() deve ser chamado antes de run_sample()")
         text_tokens = tokens_of(sample.text)
-        if self._family == "nli":
-            nlu = Workload(
-                input_tokens=text_tokens + NLI_HYPOTHESIS_TOKENS, candidates=len(self._intents)
-            )
-        else:
-            nlu = Workload(input_tokens=text_tokens + LLM_PROMPT_TOKENS)
+        nlu = self._workload.nlu(text_tokens, len(self._intents))
         response = self._intents[sample.intent].response
         return [
             StageResult(

@@ -11,11 +11,15 @@ from chainbench.backends.audio_cache import AudioCache
 from chainbench.backends.base import Backend
 from chainbench.backends.device import resolve_device
 from chainbench.backends.registry import RUNTIMES
-from chainbench.backends.runtimes import Context, DecoderLMRuntime, Runtime
+from chainbench.backends.runtimes import Context, Runtime
+from chainbench.backends.strategies import (
+    LoadingStrategy,
+    ResidentStrategy,
+    loading_strategy,
+)
 from chainbench.domain import (
     Measurement,
     PipelineSpec,
-    Policy,
     Sample,
     Scenario,
     StageResult,
@@ -23,7 +27,7 @@ from chainbench.domain import (
 )
 from chainbench.domain.errors import ChainbenchError
 from chainbench.infrastructure.download import ModelDownloader, import_optional, model_dir
-from chainbench.infrastructure.monitor import ResourceMonitor, drop_page_cache
+from chainbench.infrastructure.monitor import ResourceMonitor
 
 
 class HuggingFaceBackend(Backend):
@@ -37,6 +41,7 @@ class HuggingFaceBackend(Backend):
         self._audio: dict[str, Any] = {}
         self._counted: set[str] = set()
         self._ctx: Context | None = None
+        self._strategy: LoadingStrategy = ResidentStrategy()
 
     @property
     def context(self) -> Context:
@@ -57,44 +62,37 @@ class HuggingFaceBackend(Backend):
             offload_dir=self.models_dir / "offload",
         )
 
-    def _runtime(self, scenario: Scenario, key: str) -> Runtime:
+    def _runtime(self, scenario: Scenario, key: str, resident_layers: int | None = None) -> Runtime:
         spec = scenario.models[key]
         path = model_dir(self.models_dir, spec)
-        return RUNTIMES[spec.family](spec, path, self.context)
+        return RUNTIMES[spec.family](spec, path, self.context, resident_layers)
 
     def prepare(self, pipeline: PipelineSpec, scenario: Scenario) -> None:
         self._ctx = self._context(scenario)
-        self._pipeline = pipeline
         self._scenario = scenario
+        self._strategy = loading_strategy(pipeline)
         downloader = ModelDownloader(self.models_dir)
         for key in {pipeline.stt, pipeline.nlu, pipeline.tts, scenario.reference_tts}:
             downloader.download(scenario.models[key])
         self._audio = AudioCache(self.models_dir, self._runtime, self.context.torch).load(scenario)
-        self._runtimes = {t: self._runtime(scenario, pipeline.model_key(t)) for t in Task}
-        if pipeline.policy is Policy.LAYER_STREAMING:
-            nlu = self._runtimes[Task.NLU]
-            if not isinstance(nlu, DecoderLMRuntime):
-                raise ChainbenchError("layer_streaming exige um LLM decoder")
-            import_optional("accelerate")
-            nlu.resident_layers = pipeline.resident_layers
-        if pipeline.policy is not Policy.SEQUENTIAL:
-            for runtime in self._runtimes.values():
-                runtime.load()
+        self._runtimes = {
+            task: self._runtime(
+                scenario,
+                pipeline.model_key(task),
+                self._strategy.resident_layers(task),
+            )
+            for task in Task
+        }
+        self._strategy.prepare(self._runtimes, self.context)
 
     def _execute(self, task: Task, payload: Any) -> tuple[Any, StageResult]:
         runtime = self._runtimes[task]
-        sequential = self._pipeline.policy is Policy.SEQUENTIAL
-        streaming = self._pipeline.policy is Policy.LAYER_STREAMING and task is Task.NLU
-        if sequential or streaming:
-            drop_page_cache(runtime.path)
-            if streaming:
-                drop_page_cache(self.context.offload_dir)
+        self._strategy.before_infer(task, runtime, self.context)
         cuda = self.context.torch.cuda if self.context.device == "cuda" else None
         monitor = ResourceMonitor(cuda=cuda)
         try:
             with monitor, self.context.torch.inference_mode():
-                if sequential:
-                    runtime.load()
+                self._strategy.enter(task, runtime)
                 output, load = runtime.infer(payload)
             measurement = monitor.result
             if measurement is None:
@@ -102,9 +100,7 @@ class HuggingFaceBackend(Backend):
             measurement = self._with_flops(measurement, runtime, payload)
             return output, StageResult(task, load, measurement)
         finally:
-            if sequential:
-                runtime.unload()
-                self._free()
+            self._strategy.exit(task, runtime, self._free)
 
     def _with_flops(self, measurement: Measurement, runtime: Runtime, payload: Any) -> Measurement:
         """Conta FLOPs numa passada extra, não cronometrada, uma vez por etapa."""
