@@ -3,19 +3,15 @@
 from __future__ import annotations
 
 import gc
-import warnings
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from chainbench.backends.audio_cache import AudioCache
 from chainbench.backends.base import Backend
-from chainbench.backends.runtimes import (
-    RUNTIMES,
-    SAMPLE_RATE,
-    Context,
-    DecoderLMRuntime,
-    Runtime,
-)
+from chainbench.backends.device import resolve_device
+from chainbench.backends.registry import RUNTIMES
+from chainbench.backends.runtimes import Context, DecoderLMRuntime, Runtime
 from chainbench.domain import (
     Measurement,
     PipelineSpec,
@@ -26,59 +22,8 @@ from chainbench.domain import (
     Task,
 )
 from chainbench.domain.errors import ChainbenchError
-from chainbench.infrastructure.audio import read_wav, write_wav
 from chainbench.infrastructure.download import ModelDownloader, import_optional, model_dir
 from chainbench.infrastructure.monitor import ResourceMonitor, drop_page_cache
-
-
-def _cuda_supports_device(torch: Any) -> bool | None:
-    """Diz se o PyTorch instalado tem kernels para a GPU atual.
-
-    ``None`` quando a instalação não expõe a informação necessária.
-    """
-    cuda = getattr(torch, "cuda", None)
-    capability = getattr(cuda, "get_device_capability", None)
-    arch_list = getattr(cuda, "get_arch_list", None)
-    if capability is None or arch_list is None:
-        return None
-    try:
-        major, minor = capability()
-        archs = {arch.lower() for arch in arch_list()}
-    except (RuntimeError, ValueError):
-        return None
-    if not archs:
-        return None
-    return f"sm_{major}{minor}" in archs
-
-
-def resolve_device(torch: Any, requested: str) -> str:
-    """Resolve ``auto`` e evita GPUs sem kernels na instalação do PyTorch.
-
-    GPUs antigas (ex.: sm_61) não são cobertas pelas rodas atuais, que trazem
-    apenas sm_75+. Sem esse cuidado o primeiro forward falha com
-    ``CUDA error: no kernel image is available``.
-    """
-    if requested != "auto":
-        if requested == "cuda" and _cuda_supports_device(torch) is False:
-            raise ChainbenchError(
-                "esta instalação do PyTorch não tem kernels para a GPU atual; "
-                "use --device cpu ou instale um PyTorch compilado para a sua GPU"
-            )
-        return requested
-    cuda = getattr(torch, "cuda", None)
-    if cuda is None or not cuda.is_available():
-        return "cpu"
-    if _cuda_supports_device(torch) is False:
-        major, minor = cuda.get_device_capability()
-        warnings.warn(
-            f"GPU com capacidade sm_{major}{minor} não é suportada por esta instalação "
-            f"do PyTorch (suporta {', '.join(sorted(cuda.get_arch_list()))}); usando CPU. "
-            "Instale um PyTorch compilado para a sua GPU para usar a aceleração.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-        return "cpu"
-    return "cuda"
 
 
 class HuggingFaceBackend(Backend):
@@ -116,7 +61,7 @@ class HuggingFaceBackend(Backend):
         downloader = ModelDownloader(self.models_dir)
         for key in {pipeline.stt, pipeline.nlu, pipeline.tts, scenario.reference_tts}:
             downloader.download(scenario.models[key])
-        self._prepare_audio(scenario)
+        self._audio = AudioCache(self.models_dir, self._runtime, self.context.torch).load(scenario)
         self._runtimes = {t: self._runtime(scenario, pipeline.model_key(t)) for t in Task}
         if pipeline.policy is Policy.LAYER_STREAMING:
             nlu = self._runtimes[Task.NLU]
@@ -127,27 +72,6 @@ class HuggingFaceBackend(Backend):
         if pipeline.policy is not Policy.SEQUENTIAL:
             for runtime in self._runtimes.values():
                 runtime.load()
-
-    def _prepare_audio(self, scenario: Scenario) -> None:
-        """Usa o WAV do dataset ou sintetiza com o TTS de referência (com cache)."""
-        cache = self.models_dir / "audio" / f"{scenario.name}-{scenario.reference_tts}"
-        synthesizer: Runtime | None = None
-        for sample in scenario.samples:
-            path = Path(sample.audio_path) if sample.audio_path else cache / f"{sample.id}.wav"
-            # O texto acompanha o cache para invalidá-lo se o dataset mudar.
-            stamp = path.with_suffix(".txt")
-            stale = not sample.audio_path and (
-                not path.exists() or not stamp.exists() or stamp.read_text() != sample.text
-            )
-            if stale:
-                if synthesizer is None:
-                    synthesizer = self._runtime(scenario, scenario.reference_tts)
-                    synthesizer.load()
-                with self.context.torch.inference_mode():
-                    waveform, _ = synthesizer.infer(sample.text)
-                write_wav(path, waveform.float().cpu().numpy(), SAMPLE_RATE)
-                stamp.write_text(sample.text)
-            self._audio[sample.id] = read_wav(path, SAMPLE_RATE)
 
     def _execute(self, task: Task, payload: Any) -> tuple[Any, StageResult]:
         runtime = self._runtimes[task]

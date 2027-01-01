@@ -187,11 +187,3 @@ class VitsRuntime(Runtime):
         waveform = self.model(**batch).waveform[0]
         rate = self.model.config.sampling_rate
         return waveform, Workload(audio_seconds=len(waveform) / rate)
-
-
-RUNTIMES: dict[str, type[Runtime]] = {
-    "whisper": WhisperRuntime,
-    "nli": NliRuntime,
-    "decoder_lm": DecoderLMRuntime,
-    "vits": VitsRuntime,
-}

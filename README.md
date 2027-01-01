@@ -76,7 +76,8 @@ políticas e projeção), `application` (serviços e orquestração), `backends`
 (adaptadores de execução), `infrastructure` (I/O, catálogo e sistema) e
 `presentation` (CLI, gráficos, relatório e progresso). Os gráficos em
 `presentation/plots` separam base, tema e gráficos, e carregam matplotlib somente
-quando há um gráfico para renderizar.
+quando há um gráfico para renderizar. Em `backends`, a resolução de dispositivo,
+o cache de áudio e o registro de runtimes ficam em módulos próprios.
 
 | Padrão | Onde |
 | --- | --- |
