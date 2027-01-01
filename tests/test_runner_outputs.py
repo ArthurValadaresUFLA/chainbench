@@ -8,14 +8,25 @@ from pathlib import Path
 
 import pytest
 
-from chainbench import plots
+from chainbench.application.output import write_outputs
+from chainbench.application.progress import NullProgress, ProgressObserver
+from chainbench.application.runner import (
+    BenchmarkRunner,
+    Done,
+    Failed,
+    RunMessage,
+    Tick,
+    _child,
+    _finish_process,
+    run_isolated,
+    run_pipeline,
+)
 from chainbench.backends import BackendConfig
 from chainbench.backends.analytic import AnalyticBackend
-from chainbench.cli import write_outputs
-from chainbench.domain import Scenario, StageRecord
-from chainbench.errors import ChainbenchError
-from chainbench.progress import NullProgress
-from chainbench.runner import BenchmarkRunner, _child, run_isolated
+from chainbench.backends.base import Backend
+from chainbench.domain import PipelineSpec, Sample, Scenario, StageRecord, StageResult
+from chainbench.domain.errors import ChainbenchError
+from chainbench.presentation import plots
 
 
 def test_analytic_backend_requires_prepare(scenario: Scenario) -> None:
@@ -23,16 +34,46 @@ def test_analytic_backend_requires_prepare(scenario: Scenario) -> None:
         AnalyticBackend().run_sample(scenario.samples[0])
 
 
+def test_backend_context_manager_closes() -> None:
+    class Spy(Backend):
+        def __init__(self) -> None:
+            self.closed = False
+
+        def prepare(self, pipeline: PipelineSpec, scenario: Scenario) -> None:
+            return None
+
+        def run_sample(self, sample: Sample) -> list[StageResult]:
+            return []
+
+        def close(self) -> None:
+            self.closed = True
+
+    spy = Spy()
+    with spy as entered:
+        assert entered is spy
+        assert not spy.closed
+    assert spy.closed
+
+
 def test_unknown_backend() -> None:
     with pytest.raises(ChainbenchError):
         BackendConfig("onnx").create()
 
 
+def test_analytic_backend_reports_missing_workload(
+    scenario: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("chainbench.backends.analytic.WORKLOADS", {})
+    with pytest.raises(ChainbenchError, match="workload"):
+        AnalyticBackend().prepare(scenario.pipelines[0], scenario)
+
+
 def test_runner_reports_progress(scenario: Scenario) -> None:
     observer = NullProgress()
-    records = BenchmarkRunner(BackendConfig(), observer=observer).run(scenario)
+    result = BenchmarkRunner(BackendConfig(), observer=observer).run(scenario)
     assert len(observer.labels) == 3 * 3 * 2
-    assert len(records) == len(observer.labels) * 3
+    assert len(result.records) == len(observer.labels) * 3
+    assert result.failures == {}
 
 
 def test_isolated_run_matches_in_process(scenario: Scenario) -> None:
@@ -41,7 +82,7 @@ def test_isolated_run_matches_in_process(scenario: Scenario) -> None:
     local = BenchmarkRunner(BackendConfig()).run(
         replace(scenario, pipelines=scenario.pipelines[:1])
     )
-    assert isolated == local
+    assert isolated == local.records
     assert len(observer.labels) == 6
 
 
@@ -50,20 +91,76 @@ def test_isolated_errors_are_propagated(scenario: Scenario) -> None:
         run_isolated(BackendConfig("nope"), scenario, scenario.pipelines[0], NullProgress())
 
 
-def test_child_process_messages(scenario: Scenario) -> None:
-    channel: queue.Queue[tuple[str, object]] = queue.Queue()
+def test_child_process_messages(scenario: Scenario, monkeypatch: pytest.MonkeyPatch) -> None:
+    channel: queue.Queue[RunMessage] = queue.Queue()
     _child(channel, BackendConfig(), scenario, scenario.pipelines[0])
-    assert [channel.get()[0] for _ in range(channel.qsize())] == ["tick"] * 6 + ["done"]
-    broken = replace(scenario, models={})
-    _child(channel, BackendConfig(), broken, scenario.pipelines[0])
-    assert channel.get()[0] == "error"
+    messages = [channel.get() for _ in range(channel.qsize())]
+    assert len(messages) == 7
+    assert all(isinstance(message, Tick) for message in messages[:6])
+    assert isinstance(messages[-1], Done)
+
+    def boom(*args: object, **kwargs: object) -> list[StageRecord]:
+        raise ChainbenchError("falha no filho")
+
+    monkeypatch.setattr("chainbench.application.runner.run_pipeline", boom)
+    _child(channel, BackendConfig(), scenario, scenario.pipelines[0])
+    failed = channel.get()
+    assert isinstance(failed, Failed) and failed.message == "falha no filho"
 
 
 def test_all_pipelines_failing_raises(scenario: Scenario) -> None:
-    runner = BenchmarkRunner(BackendConfig("nope"))
-    with pytest.raises(ChainbenchError, match="nenhum pipeline"):
-        runner.run(scenario)
-    assert len(runner.failures) == 3
+    with pytest.raises(ChainbenchError, match="nenhum pipeline") as error:
+        BenchmarkRunner(BackendConfig("nope")).run(scenario)
+    assert "chain-distilled" in str(error.value)
+
+
+def test_runner_keeps_partial_failures(scenario: Scenario, monkeypatch: pytest.MonkeyPatch) -> None:
+    def flaky(
+        config: BackendConfig,
+        target: Scenario,
+        pipeline: PipelineSpec,
+        observer: ProgressObserver,
+    ) -> list[StageRecord]:
+        if pipeline.name == "chain-distilled":
+            raise ChainbenchError("explodiu")
+        return run_pipeline(config, target, pipeline, observer)
+
+    monkeypatch.setattr("chainbench.application.runner.run_pipeline", flaky)
+    result = BenchmarkRunner(BackendConfig()).run(scenario)
+    assert set(result.failures) == {"chain-distilled"}
+    assert result.failures["chain-distilled"] == "explodiu"
+    assert result.records
+
+
+def test_finish_process_terminates_then_kills() -> None:
+    class FakeProcess:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, object]] = []
+            self.stage = 0
+
+        def join(self, timeout: float | None = None) -> None:
+            self.calls.append(("join", timeout))
+
+        def is_alive(self) -> bool:
+            return self.stage < 2
+
+        def terminate(self) -> None:
+            self.calls.append(("terminate", None))
+            self.stage += 1
+
+        def kill(self) -> None:
+            self.calls.append(("kill", None))
+            self.stage += 1
+
+    process = FakeProcess()
+    _finish_process(process)
+    assert process.calls == [
+        ("join", 30),
+        ("terminate", None),
+        ("join", 5),
+        ("kill", None),
+        ("join", None),
+    ]
 
 
 def test_outputs_analytic(scenario: Scenario, records: list[StageRecord], out: Path) -> None:
@@ -98,5 +195,102 @@ def test_reference_device_must_exist(
 
 
 def test_latency_box_without_reference_is_empty(records: list[StageRecord]) -> None:
-    data = plots.PlotData(records, [], [], [], {}, "none", 1.0)
+    data = plots.PlotData(records, [], [], [], [], {}, "none", 1.0)
     assert plots.LatencyBox().values(data, "chain-distilled") == []
+
+
+def test_render_all_handles_empty_data(tmp_path: Path) -> None:
+    data = plots.PlotData([], [], [], [], [], {}, "none", 1.0)
+    assert plots.render_all(data, tmp_path / "charts") == []
+
+
+def test_render_all_skips_charts_without_data(
+    scenario: Scenario, records: list[StageRecord], tmp_path: Path
+) -> None:
+    data = plots.PlotData(
+        records,
+        [],
+        [],
+        [],
+        [],
+        scenario.models,
+        scenario.reference_device,
+        scenario.latency_budget_s,
+    )
+    assert plots.render_all(data, tmp_path / "charts") == []
+
+
+class _FakeQueue:
+    def __init__(self, messages: list[object]) -> None:
+        self.messages = messages
+        self.closed = False
+
+    def get(self, timeout: float) -> object:
+        if self.messages:
+            return self.messages.pop(0)
+        raise queue.Empty
+
+    def empty(self) -> bool:
+        return not self.messages
+
+    def close(self) -> None:
+        self.closed = True
+
+    def join_thread(self) -> None:
+        return None
+
+
+class _FakeProcess:
+    def __init__(self, exitcode: int = 137) -> None:
+        self.exitcode = exitcode
+        self.closed = False
+
+    def start(self) -> None:
+        return None
+
+    def is_alive(self) -> bool:
+        return False
+
+    def join(self, timeout: float | None = None) -> None:
+        return None
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _fake_context(
+    messages: list[object], exitcode: int = 137
+) -> tuple[object, _FakeQueue, _FakeProcess]:
+    channel = _FakeQueue(messages)
+    process = _FakeProcess(exitcode)
+
+    class Context:
+        def Queue(self) -> _FakeQueue:
+            return channel
+
+        def Process(self, target: object, args: tuple[object, ...]) -> _FakeProcess:
+            return process
+
+    return Context(), channel, process
+
+
+def test_isolated_dead_process_reports_exit_code(
+    scenario: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    context, channel, process = _fake_context([])
+    monkeypatch.setattr(
+        "chainbench.application.runner.multiprocessing.get_context", lambda name: context
+    )
+    with pytest.raises(ChainbenchError, match=r"processo encerrado.*137"):
+        run_isolated(BackendConfig(), scenario, scenario.pipelines[0], NullProgress())
+    assert channel.closed and process.closed
+
+
+def test_isolated_unexpected_message(scenario: Scenario, monkeypatch: pytest.MonkeyPatch) -> None:
+    context, channel, process = _fake_context([object()])
+    monkeypatch.setattr(
+        "chainbench.application.runner.multiprocessing.get_context", lambda name: context
+    )
+    with pytest.raises(ChainbenchError, match="mensagem inesperada"):
+        run_isolated(BackendConfig(), scenario, scenario.pipelines[0], NullProgress())
+    assert channel.closed and process.closed

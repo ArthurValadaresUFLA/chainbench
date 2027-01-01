@@ -9,21 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from chainbench.domain import Intent, ModelSpec, Workload
-from chainbench.errors import ChainbenchError
-
-SAMPLE_RATE = 16000
-LANGUAGES = {"en": "english", "pt": "portuguese"}
-HYPOTHESES = {"en": "The user wants {}.", "pt": "O usuário quer {}."}
-PROMPTS = {
-    "en": (
-        "Classify the command given to an assistive robot.\n{options}\n"
-        "Command: {text}\nAnswer only with the option number."
-    ),
-    "pt": (
-        "Classifique o comando dado a um robô assistivo.\n{options}\n"
-        "Comando: {text}\nResponda apenas com o número da opção."
-    ),
-}
+from chainbench.domain.constants import HYPOTHESES, LANGUAGES, PROMPTS, SAMPLE_RATE
+from chainbench.domain.errors import ChainbenchError
 
 
 @dataclass(frozen=True)
@@ -48,10 +35,17 @@ class Runtime(ABC):
     model_class: str
     processor_class = "AutoTokenizer"
 
-    def __init__(self, spec: ModelSpec, path: Path, context: Context) -> None:
+    def __init__(
+        self,
+        spec: ModelSpec,
+        path: Path,
+        context: Context,
+        resident_layers: int | None = None,
+    ) -> None:
         self.spec = spec
         self.path = path
         self.context = context
+        self.resident_layers = resident_layers
         self.model: Any = None
         self.processor: Any = None
 
@@ -131,7 +125,6 @@ class DecoderLMRuntime(Runtime):
     """
 
     model_class = "AutoModelForCausalLM"
-    resident_layers: int | None = None  # None = sem streaming
 
     def load_options(self) -> dict[str, Any]:
         if self.resident_layers is None:
@@ -187,11 +180,3 @@ class VitsRuntime(Runtime):
         waveform = self.model(**batch).waveform[0]
         rate = self.model.config.sampling_rate
         return waveform, Workload(audio_seconds=len(waveform) / rate)
-
-
-RUNTIMES: dict[str, type[Runtime]] = {
-    "whisper": WhisperRuntime,
-    "nli": NliRuntime,
-    "decoder_lm": DecoderLMRuntime,
-    "vits": VitsRuntime,
-}

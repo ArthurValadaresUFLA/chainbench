@@ -1,14 +1,20 @@
 from __future__ import annotations
 
 import runpy
+import subprocess
 import sys
+from io import StringIO
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
+from rich.console import Console
 
-from chainbench import cli
-from chainbench.download import ModelDownloader
+from chainbench.analysis.metrics import summarize
+from chainbench.domain import Scenario, StageRecord
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure.download import ModelDownloader
+from chainbench.presentation import cli
 
 
 def invoke(*args: str) -> tuple[int, str]:
@@ -80,8 +86,40 @@ def test_bad_scenario(command: str) -> None:
     assert code == 1 and "não foi possível ler" in output
 
 
+def test_list_and_sysinfo_do_not_load_matplotlib() -> None:
+    code = (
+        "import sys; from click.testing import CliRunner; "
+        "from chainbench.presentation.cli import main; "
+        "runner = CliRunner(); "
+        "assert runner.invoke(main, ['list']).exit_code == 0; "
+        "assert runner.invoke(main, ['sysinfo']).exit_code == 0; "
+        "print('matplotlib' in sys.modules)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], check=True, capture_output=True, text=True
+    )
+    assert result.stdout.strip() == "False"
+
+
 def test_module_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "argv", ["chainbench", "--help"])
     with pytest.raises(SystemExit) as stop:
         runpy.run_module("chainbench", run_name="__main__")
     assert stop.value.code == 0
+
+
+def test_select_pipelines_and_summary_table_direct(
+    scenario: Scenario, records: list[StageRecord]
+) -> None:
+    assert cli.select_pipelines(scenario, []) is scenario
+    narrowed = cli.select_pipelines(scenario, ["chain-distilled"])
+    assert [p.name for p in narrowed.pipelines] == ["chain-distilled"]
+    with pytest.raises(ChainbenchError, match="desconhecidos"):
+        cli.select_pipelines(scenario, ["nope"])
+    summaries = summarize(records)
+    table = cli.summary_table(summaries)
+    assert table.row_count == len(summaries)
+    buffer = StringIO()
+    Console(file=buffer, width=200).print(table)
+    assert summaries[0].pipeline in buffer.getvalue()
+    assert "—" in buffer.getvalue()

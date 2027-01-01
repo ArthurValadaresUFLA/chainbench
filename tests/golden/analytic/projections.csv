@@ -1,0 +1,16 @@
+device,pipeline,median_s,peak_mem_gb,fits,meets_budget
+nano-4gb,chain-distilled,1.8276851915932206,0.5965585919999999,True,True
+nano-4gb,chain-llm-135m-seq,6.225605313024483,0.281246528,True,False
+nano-4gb,large-stream-14,16.79480272102448,2.1264129005714287,True,False
+orin-nano-4gb,chain-distilled,0.41474394732307696,0.5965585919999999,True,True
+orin-nano-4gb,chain-llm-135m-seq,0.42873180393846155,0.281246528,True,True
+orin-nano-4gb,large-stream-14,1.1618708662153847,2.1264129005714287,True,True
+orin-nano-8gb,chain-distilled,0.20737197366153848,0.5965585919999999,True,True
+orin-nano-8gb,chain-llm-135m-seq,0.3360659019692308,0.281246528,True,True
+orin-nano-8gb,large-stream-14,0.9085920091076922,2.1264129005714287,True,True
+orin-nx-16gb,chain-distilled,0.14377790173866667,0.5965585919999999,True,True
+orin-nx-16gb,chain-llm-135m-seq,0.3076483586986667,0.281246528,True,True
+orin-nx-16gb,large-stream-14,0.8309198262613332,2.1264129005714287,True,True
+agx-orin-64gb,chain-distilled,0.020639553981392028,0.5965585919999999,True,True
+agx-orin-64gb,chain-llm-135m-seq,0.2566511456914452,0.281246528,True,True
+agx-orin-64gb,large-stream-14,0.6887361133164451,2.1264129005714287,True,True

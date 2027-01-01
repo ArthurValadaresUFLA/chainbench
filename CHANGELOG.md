@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.2.0](https://github.com/ArthurValadaresUFLA/chainbench/compare/chainbench-v0.1.2...chainbench-v0.2.0) (2027-01-01)
+
+
+### Features
+
+* **tests:** adicionar baseline de saídas douradas ([be5a81e](https://github.com/ArthurValadaresUFLA/chainbench/commit/be5a81e3a469487cb2456e53de672ebc278a4954))
+* **tests:** adicionar baseline de saídas douradas ([463f1e7](https://github.com/ArthurValadaresUFLA/chainbench/commit/463f1e7fbb8150e6f3eb8b5d764014e413439fc0))
+
+
+### Bug Fixes
+
+* **ci:** sincronizar uv.lock no Release Please ([431cd80](https://github.com/ArthurValadaresUFLA/chainbench/commit/431cd80ee715d79a7d217ae531fc2ed9501467e4))
+* **ci:** sincronizar uv.lock no Release Please ([ca9e189](https://github.com/ArthurValadaresUFLA/chainbench/commit/ca9e189077b9d74598f08ab312911b4e2e26794f)), refs [#31](https://github.com/ArthurValadaresUFLA/chainbench/issues/31)
+* **tests:** normalizar pixels de PNG embutido nos SVGs dourados ([a53558a](https://github.com/ArthurValadaresUFLA/chainbench/commit/a53558ad0d9b63cfc6e2761b5b5e716447e69500))
+
+
+### Documentation
+
+* documentar empacotamento e versionar por metadados ([d75b58f](https://github.com/ArthurValadaresUFLA/chainbench/commit/d75b58fb4b67dd54dfbb36668e51b4c6a1eb1871))
+* documentar empacotamento e versionar por metadados ([66d587c](https://github.com/ArthurValadaresUFLA/chainbench/commit/66d587c6f835eb5ec3ea9adc3a45b6fab323697e)), refs [#15](https://github.com/ArthurValadaresUFLA/chainbench/issues/15)
+
+## [0.1.2](https://github.com/ArthurValadaresUFLA/chainbench/compare/chainbench-v0.1.1...chainbench-v0.1.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **governance:** permitir branches docs/* em PRs para develop ([170ee2f](https://github.com/ArthurValadaresUFLA/chainbench/commit/170ee2f7eeac3fc4694628ef2eaf790903be774a))
+* **governance:** permitir branches docs/* em PRs para develop ([34123fa](https://github.com/ArthurValadaresUFLA/chainbench/commit/34123fae7239d5ca7e790852ae03099a8f68cc0d))
+
+
+### Documentation
+
+* **ci:** esclarecer token do Release Please ([26ede11](https://github.com/ArthurValadaresUFLA/chainbench/commit/26ede111a4502f7ca5da3d8b73075e3b7e02eae3))
+
 ## [0.1.1](https://github.com/ArthurValadaresUFLA/chainbench/compare/chainbench-v0.1.0...chainbench-v0.1.1) (2026-12-31)
 
 

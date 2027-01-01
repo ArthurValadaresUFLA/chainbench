@@ -71,15 +71,53 @@ relatados). Com `-b hf`, cada pipeline roda em um processo próprio.
 
 ## Arquitetura
 
+Pacotes em camadas: `domain` (entidades e erros), `analysis` (custos, métricas,
+políticas e projeção), `application` (serviços e orquestração), `backends`
+(adaptadores de execução), `infrastructure` (I/O, catálogo e sistema) e
+`presentation` (CLI, gráficos, relatório e progresso). Os gráficos em
+`presentation/plots` separam base, tema e gráficos, e carregam matplotlib somente
+quando há um gráfico para renderizar. Em `backends`, a resolução de dispositivo,
+o cache de áudio e o registro de runtimes ficam em módulos próprios. O domínio
+valida suas invariantes na construção (incluindo unicidade de IDs/nomes, referência
+de TTS e perfis de dispositivo positivos) e mantém o catálogo de modelos imutável.
+Backends funcionam como context managers (fechando recursos mesmo em falhas), o
+`ResourceMonitor` sempre encerra sua thread e execuções isoladas usam mensagens
+tipadas e encerram o processo filho (`join`/`terminate`/`kill`/`close`). A execução
+retorna um `RunResult` com registros e falhas, e o progresso no-op fica separado da
+apresentação Rich. As políticas de carga (`resident`, `sequential`, `layer_streaming`)
+são implementadas como estratégias com hooks de preparação e inferência, e o backend
+analítico escolhe a estimativa de workload pela família do NLU. Metadados das
+famílias (`domain/families.py`) e constantes compartilhadas (`domain/constants.py`)
+têm fonte única, validada na construção do cenário e usada por custos, runtimes e
+estratégias. A análise compartilhada (`analysis/context.py`) agrupa interações uma
+vez e entrega o mesmo contexto a exportação, gráficos e relatório; a projeção agrupa
+os registros por pipeline uma única vez e `build_records` percorre os resultados em
+passada única. A conversão de dataclasses/Enums para exportação fica centralizada em
+`infrastructure/serialization.py`, `write_csv` exige colunas explícitas para tabelas
+vazias e o relatório é montado seção a seção por `ReportBuilder`.
+
 | Padrão | Onde |
 | --- | --- |
-| Strategy | `costs.CostModel`, `policies.LoadingPolicy`, `backends.base.Backend` |
-| Factory | `BackendConfig.create`, `policy_for`, `runtimes.RUNTIMES` |
+| Strategy | `analysis.costs.CostModel`, `analysis.policies.LoadingPolicy`, `backends.base.Backend` |
+| Factory | `BackendConfig.create`, `policy_for`, `backends.registry.runtime_for` |
 | Adapter | `backends/runtimes.py` |
-| Template Method | `plots.Chart`, `plots.BoxChart` |
-| Observer | `progress.ProgressObserver` |
-| Facade | `runner.BenchmarkRunner` |
-| Repository | `catalog.py` |
+| Template Method | `presentation.plots.Chart`, `presentation.plots.BoxChart` |
+| Observer | `presentation.progress.ProgressObserver` |
+| Facade | `application.runner.BenchmarkRunner` |
+| Service | `application.output.write_outputs` |
+| Repository | `infrastructure.catalog` |
+
+## Empacotamento e versão
+
+A versão do projeto tem fonte única em `pyproject.toml`; `chainbench.__version__` lê
+os metadados instalados (`importlib.metadata`) e o CLI expõe `chainbench --version`.
+O build inclui os arquivos de `src/chainbench/data/` no wheel:
+
+```bash
+uv build
+uv run pytest tests/test_packaging.py
+uvx --from dist/chainbench-*.whl chainbench list   # smoke test do wheel
+```
 
 ## Qualidade e CI
 
@@ -94,8 +132,16 @@ um job agregado `CI verde`; o workflow de governança valida política de branch
 Conventional Commits e preenchimento do template de PR. Todo PR só é mergeável com
 todos os checks verdes.
 
-Os testes do backend `hf` usam dublês de torch/transformers: verificam o fluxo, **não** a
-integração real. Antes de decidir, rode `-b hf` na placa.
+Os testes do backend `hf` usam dublês de torch/transformers com estado local por
+teste: verificam o fluxo, **não** a integração real. A integração real opcional fica em
+`tests/test_hf_integration.py`, marcada com `integration` e desativada por padrão; rode
+com `CHAINBENCH_HF_INTEGRATION=1 uv run --frozen pytest -m integration` (requer o extra
+`hf` e baixa os modelos do menor pipeline). Antes de decidir, rode `-b hf` na placa.
+
+`tests/test_golden_outputs.py` compara todas as saídas (CSVs, `context.json`,
+`report.md` e SVGs normalizados) das execuções analítica e com medições contra
+`tests/golden/`. Mudanças intencionais no contrato observável devem ser revisadas e
+atualizadas com `UPDATE_GOLDEN=1 uv run pytest tests/test_golden_outputs.py`.
 
 ## Contribuição e governança
 
@@ -105,7 +151,8 @@ O fluxo segue GitFlow adaptado: `master` recebe somente PR vindo de `develop`;
 toda tarefa/erro vira issue adicionada ao Project Kanban **chainbench — Execução**.
 
 - Dependabot atualiza dependências `uv` e GitHub Actions semanalmente na `develop`.
-- Release Please gera changelog, versão e tags a partir de commits convencionais.
+- Release Please gera changelog, versão e tags a partir de commits convencionais e
+  mantém `pyproject.toml`, `.release-please-manifest.json` e `uv.lock` sincronizados.
 - `gh` é instalado via `mise` (`.mise.toml`); scripts idempotentes:
   ```bash
   mise exec -- ./scripts/setup-github.sh   # proteção de branches e labels

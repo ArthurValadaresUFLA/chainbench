@@ -1,0 +1,4 @@
+id,text,intent,audio_path
+en-01,"Please call my daughter, I need help",call_help,
+en-02,I fell down and I cannot get up,call_help,
+en-03,Call the nurse right now,call_help,

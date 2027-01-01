@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import subprocess
+import threading
+from importlib import metadata
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from chainbench import audio, download, monitor, sysinfo
-from chainbench.catalog import load_scenario
-from chainbench.errors import ChainbenchError
-from chainbench.progress import NullProgress, RichProgress
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure import audio, download, monitor, sysinfo
+from chainbench.infrastructure.catalog import load_scenario
+from chainbench.presentation.progress import NullProgress, RichProgress
 
 
 def test_resource_monitor_measures_work() -> None:
@@ -29,6 +31,32 @@ def test_resource_monitor_measures_work() -> None:
     assert calls == ["reset", "sync"]
 
 
+def test_resource_monitor_stops_thread_on_error() -> None:
+    def fail_sync() -> None:
+        raise RuntimeError("sync falhou")
+
+    cuda = SimpleNamespace(
+        reset_peak_memory_stats=lambda: None,
+        synchronize=fail_sync,
+        max_memory_allocated=lambda: 0,
+    )
+    before = threading.active_count()
+    probe = monitor.ResourceMonitor(interval_s=0.001, cuda=cuda)
+    with pytest.raises(RuntimeError, match="sync falhou"), probe:
+        pass
+    assert threading.active_count() == before
+
+
+def test_resource_monitor_reports_disk_and_no_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    values = iter([100, 350])
+    monkeypatch.setattr(monitor, "read_disk_bytes", lambda path=None: next(values))
+    with monitor.ResourceMonitor(interval_s=0.001) as probe:
+        pass
+    assert probe.result is not None
+    assert probe.result.disk_read_mb == pytest.approx(0.00025)
+    assert probe.result.gpu_peak_mb is None
+
+
 def test_disk_counter(tmp_path: Path) -> None:
     source = tmp_path / "io"
     source.write_text("rchar: 1\nread_bytes: 42\n")
@@ -40,10 +68,22 @@ def test_disk_counter(tmp_path: Path) -> None:
 
 def test_drop_page_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "w.bin").write_bytes(b"x")
+    (tmp_path / "sub").mkdir()
     monitor.drop_page_cache(tmp_path)
     monkeypatch.delattr("os.posix_fadvise", raising=False)
     monitor.drop_page_cache(tmp_path)
     assert (tmp_path / "w.bin").read_bytes() == b"x"
+
+
+def test_package_versions_skips_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def version(name: str) -> str:
+        if name == "rich":
+            raise metadata.PackageNotFoundError(name)
+        return f"v-{name}"
+
+    monkeypatch.setattr(metadata, "version", version)
+    versions = sysinfo.package_versions()
+    assert "rich" not in versions and versions["click"] == "v-click"
 
 
 def test_sysinfo_without_gpu(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
