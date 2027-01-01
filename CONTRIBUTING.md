@@ -18,7 +18,8 @@
 
 1. Todo erro, regressão, tarefa ou ideia vira uma **issue** pelos templates em
    `.github/ISSUE_TEMPLATE/` (não corrija erros silenciosamente).
-2. A issue é adicionada ao GitHub Projects (Kanban) e movida conforme evolui:
+2. A issue entra automaticamente no GitHub Projects (Kanban) em `Backlog` e é
+   movida conforme evolui:
    `Backlog` → `Ready` → `Em andamento` → `Em review` → `Bloqueado`/`Concluído`.
 3. A branch referencia o número da issue. Commits seguem Conventional Commits:
    - parcial: `refs #123` no rodapé;
@@ -109,11 +110,12 @@ mise exec -- gh secret set RELEASE_PLEASE_TOKEN
 
 O board fica em GitHub Projects → “chainbench — Execução”, com a visão
 **Kanban** agrupada pelo campo **Status** nas colunas `Backlog`, `Ready`,
-`Em andamento`, `Em review`, `Bloqueado` e `Concluído`. Toda nova issue deve
-ser adicionada ao projeto; para adição automática, habilite uma única vez em
-**Settings → Workflows → Auto-add to project** (os demais workflows nativos,
-como fechamento de issue → `Concluído` e PR mergeado → `Concluído`, já vêm
-ativos). Também é possível adicionar/mover manualmente:
+`Em andamento`, `Em review`, `Bloqueado` e `Concluído`. O workflow nativo
+**Auto-add to project** está habilitado para `ArthurValadaresUFLA/chainbench`:
+novas issues entram automaticamente no board em `Backlog`. Os demais workflows
+nativos (fechamento de issue → `Concluído`, PR mergeado → `Concluído` etc.)
+também estão ativos. Issues abertas ausentes podem ser sincronizadas com
+`scripts/setup-project.sh` ou adicionadas/movidas manualmente:
 
 ```bash
 mise exec -- gh project item-add 3 --owner <owner> --url <issue-url>
@@ -124,7 +126,8 @@ mise exec -- gh project item-edit 3 --owner <owner> --url <issue-url> \
 Mantenha o status do card atualizado no início da branch (`Em andamento`),
 abertura do PR (`Em review`), bloqueios (`Bloqueado`) e conclusão (`Concluído`).
 O script `scripts/setup-project.sh` é idempotente e garante colunas, visão
-Kanban e sincronização das issues abertas.
+Kanban e sincronização das issues abertas; a configuração do **Auto-add to
+project** é feita na UI do GitHub Projects.
 
 ## Decisões registradas
 

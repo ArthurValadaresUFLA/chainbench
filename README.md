@@ -146,9 +146,10 @@ atualizadas com `UPDATE_GOLDEN=1 uv run pytest tests/test_golden_outputs.py`.
 ## Contribuição e governança
 
 O fluxo segue GitFlow adaptado: `master` recebe somente PR vindo de `develop`;
-`develop` integra branches `feature/*`, `fix/*`, `release/*`, `hotfix/*`,
-`dependabot/*` e `release-please--*`. Issues e PRs usam templates em `.github/`;
-toda tarefa/erro vira issue adicionada ao Project Kanban **chainbench — Execução**.
+`develop` integra branches `feature/*`, `fix/*`, `docs/*`, `release/*`,
+`hotfix/*`, `dependabot/*` e `release-please--*`. Issues e PRs usam templates em
+`.github/`; toda tarefa/erro vira issue adicionada automaticamente ao Project
+Kanban **chainbench — Execução**.
 
 - Dependabot atualiza dependências `uv` e GitHub Actions semanalmente na `develop`.
 - Release Please gera changelog, versão e tags a partir de commits convencionais e

@@ -172,5 +172,5 @@ elif not item.get("status"):
 done
 
 echo "Projeto configurado: https://github.com/users/$OWNER/projects/$NUMBER"
-echo "Ação única no GitHub: em Settings → Workflows, habilite 'Auto-add to project'"
-echo "para novas issues/PRs entrarem automaticamente no board."
+echo "Este script sincroniza as issues abertas; 'Auto-add to project' é configurado"
+echo "na UI do GitHub Projects para novas issues/PRs entrarem automaticamente."
