@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from chainbench import plots
+from chainbench.application.output import write_outputs
+from chainbench.application.runner import BenchmarkRunner, _child, run_isolated
 from chainbench.backends import BackendConfig
 from chainbench.backends.analytic import AnalyticBackend
 from chainbench.domain import Scenario, StageRecord
-from chainbench.errors import ChainbenchError
-from chainbench.output import write_outputs
-from chainbench.progress import NullProgress
-from chainbench.runner import BenchmarkRunner, _child, run_isolated
+from chainbench.domain.errors import ChainbenchError
+from chainbench.presentation import plots
+from chainbench.presentation.progress import NullProgress
 
 
 def test_analytic_backend_requires_prepare(scenario: Scenario) -> None:

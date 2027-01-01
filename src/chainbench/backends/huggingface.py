@@ -8,7 +8,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from chainbench.audio import read_wav, write_wav
 from chainbench.backends.base import Backend
 from chainbench.backends.runtimes import (
     RUNTIMES,
@@ -26,9 +25,10 @@ from chainbench.domain import (
     StageResult,
     Task,
 )
-from chainbench.download import ModelDownloader, import_optional, model_dir
-from chainbench.errors import ChainbenchError
-from chainbench.monitor import ResourceMonitor, drop_page_cache
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure.audio import read_wav, write_wav
+from chainbench.infrastructure.download import ModelDownloader, import_optional, model_dir
+from chainbench.infrastructure.monitor import ResourceMonitor, drop_page_cache
 
 
 def _cuda_supports_device(torch: Any) -> bool | None:

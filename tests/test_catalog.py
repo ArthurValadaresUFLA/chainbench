@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from chainbench import catalog
 from chainbench.domain import PipelineSpec, Policy, Sample, Scenario, Task
-from chainbench.errors import ChainbenchError
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure import catalog
 
 
 @pytest.mark.parametrize("name", ["en", "pt"])

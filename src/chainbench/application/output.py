@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from chainbench import export, plots, report, sysinfo
+from chainbench.analysis.metrics import Summary, summarize
+from chainbench.analysis.projection import load_devices, project
 from chainbench.domain import Scenario, StageRecord
-from chainbench.errors import ChainbenchError
-from chainbench.metrics import Summary, summarize
-from chainbench.projection import load_devices, project
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure import export, sysinfo
+from chainbench.presentation import plots, report
 
 
 def write_outputs(

@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from chainbench.domain import ModelSpec, Scenario, Task
-from chainbench.errors import ChainbenchError
-from chainbench.progress import ProgressObserver
+from chainbench.domain.errors import ChainbenchError
+from chainbench.presentation.progress import ProgressObserver
 
 KEPT_SUFFIXES = (".json", ".txt", ".model", ".jinja")
 

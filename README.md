@@ -71,16 +71,21 @@ relatados). Com `-b hf`, cada pipeline roda em um processo próprio.
 
 ## Arquitetura
 
+Pacotes em camadas: `domain` (entidades e erros), `analysis` (custos, métricas,
+políticas e projeção), `application` (serviços e orquestração), `backends`
+(adaptadores de execução), `infrastructure` (I/O, catálogo e sistema) e
+`presentation` (CLI, gráficos, relatório e progresso).
+
 | Padrão | Onde |
 | --- | --- |
-| Strategy | `costs.CostModel`, `policies.LoadingPolicy`, `backends.base.Backend` |
+| Strategy | `analysis.costs.CostModel`, `analysis.policies.LoadingPolicy`, `backends.base.Backend` |
 | Factory | `BackendConfig.create`, `policy_for`, `runtimes.RUNTIMES` |
 | Adapter | `backends/runtimes.py` |
-| Template Method | `plots.Chart`, `plots.BoxChart` |
-| Observer | `progress.ProgressObserver` |
-| Facade | `runner.BenchmarkRunner` |
-| Service | `output.write_outputs` |
-| Repository | `catalog.py` |
+| Template Method | `presentation.plots.Chart`, `presentation.plots.BoxChart` |
+| Observer | `presentation.progress.ProgressObserver` |
+| Facade | `application.runner.BenchmarkRunner` |
+| Service | `application.output.write_outputs` |
+| Repository | `infrastructure.catalog` |
 
 ## Qualidade e CI
 

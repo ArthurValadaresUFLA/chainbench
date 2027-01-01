@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from chainbench.catalog import load_models
-from chainbench.costs import CostRegistry, weights_gb
+from chainbench.analysis.costs import CostRegistry, weights_gb
+from chainbench.analysis.policies import Footprint, policy_for
 from chainbench.domain import Compute, ModelSpec, PipelineSpec, Policy, Task, Workload
-from chainbench.errors import ChainbenchError
-from chainbench.policies import Footprint, policy_for
+from chainbench.domain.errors import ChainbenchError
+from chainbench.infrastructure.catalog import load_models
 
 MODELS = load_models()
 

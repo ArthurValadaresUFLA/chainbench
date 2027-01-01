@@ -16,9 +16,9 @@ from matplotlib import pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, LogNorm
 from matplotlib.ticker import NullFormatter, ScalarFormatter
 
+from chainbench.analysis.metrics import Interaction, Summary, interactions
+from chainbench.analysis.projection import Device, Projection
 from chainbench.domain import ModelSpec, StageRecord, Task
-from chainbench.metrics import Interaction, Summary, interactions
-from chainbench.projection import Device, Projection
 
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e1e0d9", "#fcfcfb"
 BLUE = "#2a78d6"

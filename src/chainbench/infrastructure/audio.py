@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from chainbench.errors import ChainbenchError
+from chainbench.domain.errors import ChainbenchError
 
 
 def write_wav(path: Path, samples: Any, rate: int) -> None:

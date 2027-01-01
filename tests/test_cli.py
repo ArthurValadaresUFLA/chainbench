@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from chainbench import cli
-from chainbench.download import ModelDownloader
+from chainbench.infrastructure.download import ModelDownloader
+from chainbench.presentation import cli
 
 
 def invoke(*args: str) -> tuple[int, str]:

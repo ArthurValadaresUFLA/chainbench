@@ -6,7 +6,7 @@ import math
 
 from chainbench.backends.base import Backend
 from chainbench.domain import PipelineSpec, Sample, Scenario, StageResult, Task, Workload
-from chainbench.errors import ChainbenchError
+from chainbench.domain.errors import ChainbenchError
 
 WORDS_PER_SECOND = 2.5
 CHARS_PER_TOKEN = 4

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from chainbench.domain import Intent, ModelSpec, Workload
-from chainbench.errors import ChainbenchError
+from chainbench.domain.errors import ChainbenchError
 
 SAMPLE_RATE = 16000
 LANGUAGES = {"en": "english", "pt": "portuguese"}

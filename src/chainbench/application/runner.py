@@ -8,8 +8,10 @@ import traceback
 from collections.abc import Callable
 from typing import Any
 
+from chainbench.analysis.costs import CostRegistry, weights_gb
+from chainbench.analysis.metrics import word_error_rate
+from chainbench.analysis.policies import Footprint, policy_for
 from chainbench.backends import BackendConfig
-from chainbench.costs import CostRegistry, weights_gb
 from chainbench.domain import (
     PipelineSpec,
     Sample,
@@ -18,10 +20,8 @@ from chainbench.domain import (
     StageResult,
     Task,
 )
-from chainbench.errors import ChainbenchError
-from chainbench.metrics import word_error_rate
-from chainbench.policies import Footprint, policy_for
-from chainbench.progress import NullProgress, ProgressObserver
+from chainbench.domain.errors import ChainbenchError
+from chainbench.presentation.progress import NullProgress, ProgressObserver
 
 
 def build_records(

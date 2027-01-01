@@ -7,7 +7,7 @@ from pathlib import Path
 
 from chainbench.backends.analytic import AnalyticBackend
 from chainbench.backends.base import Backend
-from chainbench.errors import ChainbenchError
+from chainbench.domain.errors import ChainbenchError
 
 BACKENDS = ("analytic", "hf")
 

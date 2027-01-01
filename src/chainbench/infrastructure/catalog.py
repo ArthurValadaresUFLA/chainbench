@@ -19,7 +19,7 @@ from chainbench.domain import (
     Scenario,
     Task,
 )
-from chainbench.errors import ChainbenchError
+from chainbench.domain.errors import ChainbenchError
 
 if sys.version_info >= (3, 11):
     import tomllib

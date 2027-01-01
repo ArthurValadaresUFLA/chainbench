@@ -22,7 +22,7 @@ hf = [
 ]
 
 [project.scripts]
-chainbench = "chainbench.cli:main"
+chainbench = "chainbench.presentation.cli:main"
 
 [dependency-groups]
 dev = [

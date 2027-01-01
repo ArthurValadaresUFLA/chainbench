@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
+from chainbench.application.runner import BenchmarkRunner
 from chainbench.backends import BackendConfig
-from chainbench.catalog import load_scenario
 from chainbench.domain import Measurement, Scenario, StageRecord
-from chainbench.runner import BenchmarkRunner
+from chainbench.infrastructure.catalog import load_scenario
 
 
 @pytest.fixture
