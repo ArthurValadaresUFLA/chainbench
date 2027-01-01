@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from chainbench.backends.base import Backend
 from chainbench.domain import PipelineSpec, Sample, Scenario, StageResult, Task, Workload
@@ -27,12 +28,16 @@ def seconds_of(text: str) -> float:
 class AnalyticBackend(Backend):
     """Gera cargas determinísticas, que variam conforme a amostra."""
 
+    def __init__(self) -> None:
+        self._family: str | None = None
+        self._intents: dict[str, Any] = {}
+
     def prepare(self, pipeline: PipelineSpec, scenario: Scenario) -> None:
         self._family = scenario.models[pipeline.nlu].family
         self._intents = {i.name: i for i in scenario.intents}
 
     def run_sample(self, sample: Sample) -> list[StageResult]:
-        if not hasattr(self, "_intents"):
+        if self._family is None:
             raise ChainbenchError("prepare() deve ser chamado antes de run_sample()")
         text_tokens = tokens_of(sample.text)
         if self._family == "nli":

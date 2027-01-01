@@ -1,9 +1,8 @@
-"""Observadores de progresso (Observer)."""
+"""Observador de progresso no terminal (Rich)."""
 
 from __future__ import annotations
 
 from types import TracebackType
-from typing import Protocol
 
 from rich.console import Console
 from rich.progress import (
@@ -14,22 +13,9 @@ from rich.progress import (
     TimeRemainingColumn,
 )
 
+from chainbench.application.progress import NullProgress, ProgressObserver
 
-class ProgressObserver(Protocol):
-    """Recebe avisos de avanço da execução."""
-
-    def advance(self, label: str) -> None:
-        """Uma unidade de trabalho terminou."""
-
-
-class NullProgress:
-    """Observador que apenas conta (útil em testes)."""
-
-    def __init__(self) -> None:
-        self.labels: list[str] = []
-
-    def advance(self, label: str) -> None:
-        self.labels.append(label)
+__all__ = ["NullProgress", "ProgressObserver", "RichProgress"]
 
 
 class RichProgress:

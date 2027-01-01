@@ -77,13 +77,15 @@ class ResourceMonitor:
         exc: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
-        if self._cuda is not None:
-            self._cuda.synchronize()
-        wall = time.perf_counter() - self._wall
-        cpu = time.process_time() - self._cpu
-        disk = read_disk_bytes()
-        self._stop.set()
-        self._thread.join()
+        try:
+            if self._cuda is not None:
+                self._cuda.synchronize()
+            wall = time.perf_counter() - self._wall
+            cpu = time.process_time() - self._cpu
+            disk = read_disk_bytes()
+        finally:
+            self._stop.set()
+            self._thread.join()
         self._sample()
         self.result = Measurement(
             wall_s=wall,

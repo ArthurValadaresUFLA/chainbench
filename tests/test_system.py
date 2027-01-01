@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -27,6 +28,22 @@ def test_resource_monitor_measures_work() -> None:
     assert probe.result.peak_rss_mb is not None and probe.result.peak_rss_mb > 1
     assert probe.result.gpu_peak_mb == 3
     assert calls == ["reset", "sync"]
+
+
+def test_resource_monitor_stops_thread_on_error() -> None:
+    def fail_sync() -> None:
+        raise RuntimeError("sync falhou")
+
+    cuda = SimpleNamespace(
+        reset_peak_memory_stats=lambda: None,
+        synchronize=fail_sync,
+        max_memory_allocated=lambda: 0,
+    )
+    before = threading.active_count()
+    probe = monitor.ResourceMonitor(interval_s=0.001, cuda=cuda)
+    with pytest.raises(RuntimeError, match="sync falhou"), probe:
+        pass
+    assert threading.active_count() == before
 
 
 def test_disk_counter(tmp_path: Path) -> None:

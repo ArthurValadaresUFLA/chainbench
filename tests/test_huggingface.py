@@ -203,6 +203,23 @@ def test_errors(scenario: Scenario, models_dir: Path, monkeypatch: pytest.Monkey
         backend.run_sample(scenario.samples[0])
 
 
+def test_sequential_unloads_on_inference_error(
+    scenario: Scenario, models_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install(monkeypatch)
+    backend = HuggingFaceBackend(models_dir, count_flops=False)
+    backend.prepare(pipeline(scenario, "chain-llm-135m-seq"), scenario)
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("falha na inferência")
+
+    monkeypatch.setattr(fakes.Model, "generate", fail)
+    with pytest.raises(RuntimeError, match="falha na inferência"):
+        backend.run_sample(scenario.samples[0])
+    assert all(runtime.model is None for runtime in backend._runtimes.values())
+    backend.close()
+
+
 def test_multilingual_whisper(models_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     install(monkeypatch)
     scenario = load_scenario("pt")
