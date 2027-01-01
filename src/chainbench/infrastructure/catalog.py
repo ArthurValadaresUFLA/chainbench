@@ -1,4 +1,4 @@
-"""Leitura e validação do catálogo de modelos, cenários e datasets (Repository)."""
+"""Leitura do catálogo de modelos, cenários e datasets (Repository)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 from chainbench.domain import (
-    DTYPE_BYTES,
     Intent,
     ModelSpec,
     PipelineSpec,
@@ -104,42 +103,4 @@ def load_scenario(name_or_path: str, models: Mapping[str, ModelSpec] | None = No
         )
     except (KeyError, TypeError, ValueError) as error:
         raise ChainbenchError(f"cenário inválido {path}: {error}") from error
-    validate(scenario)
     return scenario
-
-
-def validate(scenario: Scenario) -> None:
-    """Garante consistência entre pipelines, modelos, intenções e amostras."""
-    if scenario.dtype not in DTYPE_BYTES:
-        raise ChainbenchError(f"dtype desconhecido: {scenario.dtype}")
-    if scenario.repetitions < 1 or scenario.latency_budget_s <= 0:
-        raise ChainbenchError("repetitions e latency_budget_s devem ser positivos")
-    if not scenario.samples or not scenario.pipelines or not scenario.intents:
-        raise ChainbenchError("cenário sem amostras, pipelines ou intenções")
-    if scenario.language not in ("en", "pt"):
-        raise ChainbenchError(f"idioma sem suporte: {scenario.language}")
-    names = [p.name for p in scenario.pipelines]
-    if len(names) != len(set(names)):
-        raise ChainbenchError("nomes de pipeline repetidos")
-    if scenario.reference_tts not in scenario.models:
-        raise ChainbenchError(f"reference_tts desconhecido: {scenario.reference_tts}")
-    intents = {intent.name for intent in scenario.intents}
-    unknown = sorted({s.intent for s in scenario.samples} - intents)
-    if unknown:
-        raise ChainbenchError(f"intenções do dataset não declaradas: {unknown}")
-    for pipeline in scenario.pipelines:
-        _validate_pipeline(pipeline, scenario)
-
-
-def _validate_pipeline(pipeline: PipelineSpec, scenario: Scenario) -> None:
-    for task in Task:
-        key = pipeline.model_key(task)
-        spec = scenario.models.get(key)
-        if spec is None or spec.task is not task:
-            raise ChainbenchError(f"{pipeline.name}: modelo '{key}' inválido para {task.value}")
-    if pipeline.policy is Policy.LAYER_STREAMING:
-        spec = scenario.models[pipeline.nlu]
-        if spec.family != "decoder_lm":
-            raise ChainbenchError(f"{pipeline.name}: layer_streaming exige um LLM decoder")
-        if not 0 <= pipeline.resident_layers < spec.layers:
-            raise ChainbenchError(f"{pipeline.name}: resident_layers fora de [0, {spec.layers})")

@@ -15,7 +15,7 @@ from chainbench.backends.audio_cache import AudioCache
 from chainbench.backends.device import resolve_device
 from chainbench.backends.huggingface import HuggingFaceBackend
 from chainbench.backends.runtimes import Context, Runtime, VitsRuntime
-from chainbench.domain import PipelineSpec, Policy, Scenario, Task
+from chainbench.domain import Intent, PipelineSpec, Policy, Scenario, Task
 from chainbench.domain.errors import ChainbenchError
 from chainbench.infrastructure.catalog import load_scenario
 from chainbench.presentation.progress import NullProgress
@@ -195,7 +195,10 @@ def test_errors(scenario: Scenario, models_dir: Path, monkeypatch: pytest.Monkey
     with pytest.raises(ChainbenchError, match="entailment"):
         backend.run_sample(scenario.samples[0])
     backend.prepare(pipeline(scenario, "chain-llm-135m"), scenario)
-    backend._scenario = replace(scenario, intents=scenario.intents * 2)
+    backend._scenario = replace(
+        scenario,
+        intents=scenario.intents + tuple(Intent(f"i{n}", "d", "r") for n in range(10)),
+    )
     with pytest.raises(ChainbenchError, match="9 intenções"):
         backend.run_sample(scenario.samples[0])
 

@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
 from chainbench.analysis import metrics
-from chainbench.analysis.projection import load_devices, project
+from chainbench.analysis.projection import Device, load_devices, project
 from chainbench.application.runner import build_records
 from chainbench.domain import Sample, Scenario, StageRecord, StageResult, Task, Workload
 from chainbench.domain.errors import ChainbenchError
@@ -86,3 +87,18 @@ def test_invalid_device_profile(tmp_path: Path) -> None:
     path.write_text('[x]\nname = "x"\n')
     with pytest.raises(ChainbenchError):
         load_devices(path)
+
+
+def test_device_requires_positive_fields() -> None:
+    device = Device("x", "x", 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, True)
+    for field in (
+        "memory_gb",
+        "usable_memory_gb",
+        "tflops_fp16",
+        "bandwidth_gbs",
+        "disk_gbs",
+        "compute_efficiency",
+        "bandwidth_efficiency",
+    ):
+        with pytest.raises(ChainbenchError, match="não positivos"):
+            replace(device, **cast(Any, {field: 0.0}))

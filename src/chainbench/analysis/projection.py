@@ -26,6 +26,20 @@ class Device:
     bandwidth_efficiency: float
     verified: bool
 
+    def __post_init__(self) -> None:
+        positive = {
+            "memory_gb": self.memory_gb,
+            "usable_memory_gb": self.usable_memory_gb,
+            "tflops_fp16": self.tflops_fp16,
+            "bandwidth_gbs": self.bandwidth_gbs,
+            "disk_gbs": self.disk_gbs,
+            "compute_efficiency": self.compute_efficiency,
+            "bandwidth_efficiency": self.bandwidth_efficiency,
+        }
+        invalid = [name for name, value in positive.items() if value <= 0]
+        if invalid:
+            raise ChainbenchError(f"dispositivo {self.key}: campos não positivos: {invalid}")
+
     def stage_seconds(self, record: StageRecord) -> float:
         """Tempo mínimo: o maior entre computar e mover dados, mais o disco."""
         compute = record.gflops / (self.tflops_fp16 * 1000 * self.compute_efficiency)

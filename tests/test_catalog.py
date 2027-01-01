@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import pickle
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -67,6 +68,7 @@ def _pipeline(**changes: Any) -> PipelineSpec:
         {"latency_budget_s": 0.0},
         {"samples": ()},
         {"reference_tts": "nope"},
+        {"reference_tts": "whisper-base-en"},
         {"samples": (Sample("1", "x", "unknown"),)},
         {"pipelines": (_pipeline(), _pipeline())},
         {"pipelines": (_pipeline(stt="nope"),)},
@@ -77,4 +79,24 @@ def _pipeline(**changes: Any) -> PipelineSpec:
 )
 def test_validation_rejects(scenario: Scenario, changes: dict[str, Any]) -> None:
     with pytest.raises(ChainbenchError):
-        catalog.validate(replace(scenario, **changes))
+        replace(scenario, **changes)
+
+
+def test_domain_rejects_duplicate_ids_and_intents(scenario: Scenario) -> None:
+    with pytest.raises(ChainbenchError, match="amostra"):
+        replace(scenario, samples=(scenario.samples[0], scenario.samples[0]))
+    first = scenario.intents[0]
+    with pytest.raises(ChainbenchError, match="intenção"):
+        replace(scenario, intents=(first, first))
+
+
+def test_domain_models_are_immutable(scenario: Scenario) -> None:
+    with pytest.raises(TypeError):
+        cast(Any, scenario.models)["x"] = scenario.models["whisper-base-en"]
+
+
+def test_scenario_pickle_preserves_immutable_models(scenario: Scenario) -> None:
+    restored = pickle.loads(pickle.dumps(scenario))
+    assert dict(restored.models) == dict(scenario.models)
+    with pytest.raises(TypeError):
+        cast(Any, restored.models)["x"] = scenario.models["whisper-base-en"]
