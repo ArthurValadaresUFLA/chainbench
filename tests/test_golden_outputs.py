@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import re
 import shutil
+import struct
+import zlib
 from pathlib import Path
 
 import pytest
@@ -31,10 +35,29 @@ HOST = {
 }
 DATE_RE = re.compile(r"<dc:date>.*?</dc:date>", re.DOTALL)
 SVG_ID_RE = re.compile(r"\b(p|m|image)([0-9a-f]{10})\b")
+PNG_DATA_RE = re.compile(r"data:image/png;base64,([A-Za-z0-9+/=\s]+)")
+
+
+def _png_digest(encoded: str) -> str:
+    """Compara os pixels descomprimidos, ignorando a versão do zlib."""
+    data = base64.b64decode(encoded)
+    offset, header, idat = 8, b"", []
+    while offset < len(data):
+        length = struct.unpack(">I", data[offset : offset + 4])[0]
+        kind = data[offset + 4 : offset + 8]
+        payload = data[offset + 8 : offset + 8 + length]
+        offset += 12 + length
+        if kind == b"IHDR":
+            header = payload
+        elif kind == b"IDAT":
+            idat.append(payload)
+    pixels = zlib.decompress(b"".join(idat))
+    return f"sha256:{hashlib.sha256(header + pixels).hexdigest()}"
 
 
 def _normalize_svg(text: str) -> str:
     text = DATE_RE.sub("<dc:date>normalizado</dc:date>", text)
+    text = PNG_DATA_RE.sub(lambda m: _png_digest(m.group(1)), text)
     ids: dict[str, str] = {}
 
     def replace_id(match: re.Match[str]) -> str:
